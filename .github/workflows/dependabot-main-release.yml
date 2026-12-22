@@ -5,8 +5,8 @@ name: "[Dependabot] Release on main merge"
 # auto-merge-dependabot.yml instead of the dependabot-updates -> weekly
 # release flow. This releases them as they land. It looks up the pull request
 # the commit came from and verifies that PR's head commit checks passed. The
-# merged result is tested by the release itself: ci.yml runs the tests on the
-# new tag before it builds or deploys.
+# merged result is tested by the release itself: ci.yml runs the tests on
+# the merged commit before it builds or deploys.
 on:
   push:
     branches: [main]
