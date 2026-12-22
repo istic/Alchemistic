@@ -23,6 +23,6 @@
         "lightningcss-linux-x64-gnu": "^1.33.0"
     },
     "devDependencies": {
-        "vitest": "^4.1.11"
+        "vitest": "^4.1.12"
     }
 }
