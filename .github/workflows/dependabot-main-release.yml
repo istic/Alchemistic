@@ -3,11 +3,10 @@ name: "[Dependabot] Release on main merge"
 # Dependabot security updates target main directly (target-branch in
 # dependabot.yml only applies to version updates), so they merge via
 # auto-merge-dependabot.yml instead of the dependabot-updates -> weekly
-# release flow. ci.yml's push trigger only covers dependabot-updates, so
-# the merge commit landing on main never gets check-runs of its own (the
-# only check-run on it would be this workflow's own job) - so instead of
-# polling the push commit, look up the pull request this commit came
-# from and verify that PR's head commit checks actually passed.
+# release flow. This releases them as they land. It looks up the pull request
+# the commit came from and verifies that PR's head commit checks passed. The
+# merged result is tested by the release itself: ci.yml runs the tests on the
+# new tag before it builds or deploys.
 on:
   push:
     branches: [main]
@@ -33,9 +32,10 @@ jobs:
         run: |
           set -euo pipefail
           SHA="${{ github.sha }}"
-          PR_NUMBER=$(gh api "repos/${{ github.repository }}/commits/${SHA}/pulls" --jq '.[0].number // empty')
+          PR_NUMBER=$(gh api "repos/${{ github.repository }}/commits/${SHA}/pulls" \
+            --jq '[.[] | select(.user.login == "dependabot[bot]" and .merged_at != null and .base.ref == "main")][0].number // empty')
           if [ -z "$PR_NUMBER" ]; then
-            echo "::error::No pull request found for commit ${SHA}; cannot verify checks, skipping release."
+            echo "::error::No Dependabot pull request merged into main found for commit ${SHA}; cannot verify checks, skipping release."
             exit 0
           fi
           HEAD_SHA=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq '.head.sha')
@@ -57,7 +57,7 @@ jobs:
 
           echo "Waiting up to 15 minutes for checks on PR #${PR_NUMBER} (${HEAD_SHA}) to settle..."
           for _ in $(seq 1 30); do
-            runs=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" --jq '.check_runs')
+            runs=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs?per_page=100" --jq '.check_runs')
             total=$(echo "$runs" | jq 'length')
             pending=$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')
             if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
@@ -66,7 +66,7 @@ jobs:
             sleep 30
           done
 
-          runs=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" --jq '.check_runs')
+          runs=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs?per_page=100" --jq '.check_runs')
           total=$(echo "$runs" | jq 'length')
           pending=$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')
           failed=$(echo "$runs" | jq '[.[] | select(.conclusion != "success" and .conclusion != "neutral" and .conclusion != "skipped")] | length')
