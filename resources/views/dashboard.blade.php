@@ -16,6 +16,12 @@
                 <p class="absolute inset-0 flex items-center justify-center text-lg font-medium">SFTP</p>
             </a>
             @endif
+            @if (Auth::user()->hasPermission('helpdesk'))
+            <a class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700" href="https://help.istic.systems">
+                <flux:icon name="lifebuoy" class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
+                <p class="absolute inset-0 flex items-center justify-center text-lg font-medium">Helpdesk</p>
+            </a>
+            @endif
             <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
                 <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
             </div>

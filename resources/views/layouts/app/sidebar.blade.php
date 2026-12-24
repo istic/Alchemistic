@@ -19,12 +19,15 @@
                 </flux:sidebar.item>
             </flux:sidebar.group>
 
-            
+
             <flux:sidebar.group :heading="__('Services')" class="grid">
             @if (Auth::check() && (Auth::user()->hasPermission('sftp_access') || Auth::user()->hasPermission('admin')))
                 <flux:sidebar.item icon="server" :href="route('sftp.password')" :current="request()->routeIs('sftp.password')" wire:navigate>
                     {{ __('SFTP') }}
                 </flux:sidebar.item>
+            @endif
+            @if (Auth::check() && (Auth::user()->hasPermission('helpdesk') || Auth::user()->hasPermission('admin')))
+                <flux:sidebar.item icon="lifebuoy" href="https://help.istic.systems">Helpdesk</flux:sidebar.item>
             @endif
                 <flux:sidebar.item icon="chart-bar" href="https://analytics.istic.systems">Web Analytics</flux:sidebar.item>
             </flux:sidebar.group>
