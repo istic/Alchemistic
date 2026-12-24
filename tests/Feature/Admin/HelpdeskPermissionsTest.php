@@ -16,4 +16,5 @@ test('the seeder adds each helpdesk permission exactly once', function (string $
     'general inbox' => ['helpdesk_istic', 'Helpdesk: General inbox'],
     'bloom' => ['helpdesk_bloom', 'Helpdesk: Bloom'],
     'alchemistic' => ['helpdesk_alchemistic', 'Helpdesk: Alchemistic'],
+    'death unto darkness' => ['helpdesk_dud', 'Helpdesk: Death Unto Darkness'],
 ]);
