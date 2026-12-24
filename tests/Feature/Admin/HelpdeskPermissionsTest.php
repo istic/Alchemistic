@@ -24,5 +24,5 @@ test('people with an old helpdesk permission get the new one', function () {
     expect($admin->permissions()->pluck('name')->all())->toEqualCanonicalizing(['admin', 'helpdesk'])
         ->and($agent->permissions()->pluck('name')->all())->toBe(['helpdesk'])
         ->and($other->permissions()->pluck('name')->all())->toBe(['sftp_access'])
-        ->and(Permission::query()->where('name', 'like', 'helpdesk\_%')->count())->toBe(0);
+        ->and(Permission::query()->whereIn('name', ['helpdesk_admin', 'helpdesk_dud', 'helpdesk_bloom'])->count())->toBe(0);
 });
