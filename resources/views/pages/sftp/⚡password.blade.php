@@ -15,7 +15,7 @@ new #[Title('SFTP Access')] class extends Component
 
     public string $public_key = '';
 
-    public function mount(): void
+    public function boot(): void
     {
         $user = Auth::user();
         abort_if(
