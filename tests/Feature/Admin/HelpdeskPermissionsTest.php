@@ -1,20 +1,28 @@
 <?php
 
 use App\Models\Permission;
+use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 
-test('the seeder adds each helpdesk permission exactly once', function (string $name, string $label) {
+test('the seeder adds one helpdesk permission exactly once', function () {
     $this->seed(PermissionSeeder::class);
     $this->seed(PermissionSeeder::class);
 
-    $permissions = Permission::query()->where('name', $name)->get();
+    expect(Permission::query()->where('name', 'like', 'helpdesk%')->pluck('label', 'name')->all())->toBe(['helpdesk' => 'Helpdesk']);
+});
 
-    expect($permissions)->toHaveCount(1)
-        ->and($permissions->first()->label)->toBe($label);
-})->with([
-    'helpdesk admin' => ['helpdesk_admin', 'Helpdesk Admin'],
-    'general inbox' => ['helpdesk_istic', 'Helpdesk: General inbox'],
-    'bloom' => ['helpdesk_bloom', 'Helpdesk: Bloom'],
-    'alchemistic' => ['helpdesk_alchemistic', 'Helpdesk: Alchemistic'],
-    'death unto darkness' => ['helpdesk_dud', 'Helpdesk: Death Unto Darkness'],
-]);
+test('people with an old helpdesk permission get the new one', function () {
+    Permission::query()->where('name', 'helpdesk')->delete();
+    $permission = fn (string $name) => Permission::query()->firstOrCreate(['name' => $name], ['label' => $name]);
+    [$admin, $agent, $other] = User::factory()->count(3)->create()->all();
+    $admin->permissions()->attach([$permission('helpdesk_admin')->id, $permission('helpdesk_dud')->id, $permission('admin')->id]);
+    $agent->permissions()->attach($permission('helpdesk_bloom'));
+    $other->permissions()->attach($permission('sftp_access'));
+
+    (require database_path('migrations/2026_12_24_000001_replace_helpdesk_permissions_with_one.php'))->up();
+
+    expect($admin->permissions()->pluck('name')->all())->toEqualCanonicalizing(['admin', 'helpdesk'])
+        ->and($agent->permissions()->pluck('name')->all())->toBe(['helpdesk'])
+        ->and($other->permissions()->pluck('name')->all())->toBe(['sftp_access'])
+        ->and(Permission::query()->where('name', 'like', 'helpdesk\_%')->count())->toBe(0);
+});
