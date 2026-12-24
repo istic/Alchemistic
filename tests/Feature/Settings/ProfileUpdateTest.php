@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -60,6 +61,27 @@ test('changing the email address sends a verification email to the new one', fun
 
     Notification::assertSentToTimes($user, VerifyEmail::class, 1);
     expect($user->refresh()->getEmailForVerification())->toBe('new@example.test');
+});
+
+test('a verification email that cannot be sent is reported without an error page', function () {
+    Exceptions::fake();
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->set('email', 'new@example.test')
+        ->call('updateProfileInformation')
+        ->assertSuccessful()
+        ->assertDispatched('profile-updated')
+        ->assertSee('We could not send the verification email.')
+        ->assertDontSee('A new verification link has been sent')
+        ->call('resendVerificationNotification')
+        ->assertSuccessful()
+        ->assertSee('We could not send the verification email.');
+
+    Exceptions::assertReportedCount(2);
+    expect($user->refresh()->email)->toBe('new@example.test');
 });
 
 test('saving without changing the email address sends nothing', function () {

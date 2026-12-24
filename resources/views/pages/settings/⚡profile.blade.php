@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 new #[Title('Profile settings')] class extends Component {
     use ProfileValidationRules;
@@ -41,9 +42,7 @@ new #[Title('Profile settings')] class extends Component {
         $user->save();
 
         if ($user->wasChanged('email')) {
-            $user->sendEmailVerificationNotification();
-
-            Session::flash('status', 'verification-link-sent');
+            $this->sendVerificationNotification();
         }
 
         $this->dispatch('profile-updated', name: $user->name);
@@ -62,9 +61,23 @@ new #[Title('Profile settings')] class extends Component {
             return;
         }
 
-        $user->sendEmailVerificationNotification();
+        $this->sendVerificationNotification();
+    }
 
-        Session::flash('status', 'verification-link-sent');
+    /**
+     * Send the verification email, telling the person if it can't be sent.
+     */
+    private function sendVerificationNotification(): void
+    {
+        try {
+            Auth::user()->sendEmailVerificationNotification();
+
+            Session::flash('status', 'verification-link-sent');
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            Session::flash('status', 'verification-link-failed');
+        }
     }
 
     #[Computed]
@@ -106,6 +119,10 @@ new #[Title('Profile settings')] class extends Component {
                         @if (session('status') === 'verification-link-sent')
                             <flux:text class="mt-2 font-medium !dark:text-green-400 !text-green-600">
                                 {{ __('A new verification link has been sent to your email address.') }}
+                            </flux:text>
+                        @elseif (session('status') === 'verification-link-failed')
+                            <flux:text class="mt-2 font-medium !dark:text-red-400 !text-red-600">
+                                {{ __('We could not send the verification email. Please try again later.') }}
                             </flux:text>
                         @endif
                     </div>
