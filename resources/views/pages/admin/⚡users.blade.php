@@ -25,7 +25,7 @@ new #[Title('User Management')] class extends Component
 
     public array $sftpPublicKey = [];
 
-    public function mount(): void
+    public function boot(): void
     {
         abort_if(! Auth::user()->hasPermission('admin'), 403);
     }
