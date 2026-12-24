@@ -55,8 +55,6 @@ new #[Title('User Management')] class extends Component
 
     public function markEmailAsVerified(int $userId): void
     {
-        abort_if(! Auth::user()->hasPermission('admin'), 403);
-
         $user = User::findOrFail($userId);
 
         if (! $user->hasVerifiedEmail()) {
