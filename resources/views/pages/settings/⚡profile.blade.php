@@ -40,6 +40,12 @@ new #[Title('Profile settings')] class extends Component {
 
         $user->save();
 
+        if ($user->wasChanged('email')) {
+            $user->sendEmailVerificationNotification();
+
+            Session::flash('status', 'verification-link-sent');
+        }
+
         $this->dispatch('profile-updated', name: $user->name);
     }
 

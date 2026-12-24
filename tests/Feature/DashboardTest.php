@@ -14,3 +14,10 @@ test('authenticated users can visit the dashboard', function () {
     $response = $this->get(route('dashboard'));
     $response->assertOk();
 });
+
+test('people with an unverified address are asked to verify it', function () {
+    $this->actingAs(User::factory()->unverified()->create());
+
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->get(route('profile.edit'))->assertOk();
+});

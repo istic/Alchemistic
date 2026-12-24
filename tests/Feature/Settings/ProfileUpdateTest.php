@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 test('profile page is displayed', function () {
@@ -41,6 +43,36 @@ test('email verification status is unchanged when email address is unchanged', f
     $response->assertHasNoErrors();
 
     expect($user->refresh()->email_verified_at)->not->toBeNull();
+});
+
+test('changing the email address sends a verification email to the new one', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->assertDontSee('Your email address is unverified.')
+        ->set('email', 'new@example.test')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors()
+        ->assertSee('Your email address is unverified.')
+        ->assertSee('A new verification link has been sent to your email address.');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    expect($user->refresh()->getEmailForVerification())->toBe('new@example.test');
+});
+
+test('saving without changing the email address sends nothing', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->set('name', 'Test User')
+        ->call('updateProfileInformation')
+        ->assertHasNoErrors();
+
+    Notification::assertNothingSent();
 });
 
 test('user can delete their account', function () {
