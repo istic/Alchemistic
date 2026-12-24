@@ -20,28 +20,28 @@
             </flux:sidebar.group>
 
 
-            @if (Auth::check()) # Auth check for Services group
-            <flux:sidebar.group :heading="__('Services')" class="grid">
-            @if (Auth::user()->hasPermission('sftp_access')
-                <flux:sidebar.item icon="server" :href="route('sftp.password')" :current="request()->routeIs('sftp.password')" wire:navigate>
-                    {{ __('SFTP') }}
-                </flux:sidebar.item>
-            @endif
-            @if (Auth::user()->hasPermission('helpdesk'))
-                <flux:sidebar.item icon="lifebuoy" href="https://help.istic.systems">Helpdesk</flux:sidebar.item>
-            @endif
-                <flux:sidebar.item icon="chart-bar" href="https://analytics.istic.systems">Web Analytics</flux:sidebar.item>
-                <flux:sidebar.item icon="clock" href="https://signoz.svc.istic.systems/">Telemetry</flux:sidebar.item>
-            </flux:sidebar.group>
-            @endif # Auth check for Services group
+            @if (Auth::check()) {{-- Auth check for Services group --}}
+                <flux:sidebar.group :heading="__('Services')" class="grid">
+                @if (Auth::user()->hasPermission('sftp_access'))
+                    <flux:sidebar.item icon="server" :href="route('sftp.password')" :current="request()->routeIs('sftp.password')" wire:navigate>
+                        {{ __('SFTP') }}
+                    </flux:sidebar.item>
+                @endif
+                @if (Auth::user()->hasPermission('helpdesk'))
+                    <flux:sidebar.item icon="lifebuoy" href="https://help.istic.systems">Helpdesk</flux:sidebar.item>
+                @endif
+                    <flux:sidebar.item icon="chart-bar" href="https://analytics.istic.systems">Web Analytics</flux:sidebar.item>
+                    <flux:sidebar.item icon="clock" href="https://signoz.svc.istic.systems/">Telemetry</flux:sidebar.item>
+                </flux:sidebar.group>
+            @endif {{-- Auth check for Services group --}}
 
-            @if (Auth::check() && Auth::user()->hasPermission('admin')) # Auth check for Admin group
+            @if (Auth::check() && Auth::user()->hasPermission('admin')) {{-- Auth check for Admin group --}}
             <flux:sidebar.group :heading="__('Admin')" class="grid">
                 <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
                     {{ __('Users') }}
                 </flux:sidebar.item>
             </flux:sidebar.group>
-            @endif # Auth check for Admin group
+            @endif {{-- Auth check for Admin group --}}
         </flux:sidebar.nav>
 
         <flux:spacer />

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Permission;
 use App\Models\User;
 
 test('guests are redirected to the login page', function () {
@@ -13,6 +14,16 @@ test('authenticated users can visit the dashboard', function () {
 
     $response = $this->get(route('dashboard'));
     $response->assertOk();
+});
+
+test('the sidebar compiles its conditionals and offers SFTP to people with access', function () {
+    $user = User::factory()->create();
+    $user->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'sftp_access'], ['label' => 'SFTP Access']));
+
+    $this->actingAs($user)->get(route('profile.edit'))
+        ->assertOk()
+        ->assertSee(route('sftp.password'))
+        ->assertDontSee('@if', false);
 });
 
 test('people with an unverified address are asked to verify it', function () {
