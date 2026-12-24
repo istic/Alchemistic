@@ -53,6 +53,19 @@ new #[Title('User Management')] class extends Component
         unset($this->users);
     }
 
+    public function markEmailAsVerified(int $userId): void
+    {
+        abort_if(! Auth::user()->hasPermission('admin'), 403);
+
+        $user = User::findOrFail($userId);
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
+
+        unset($this->users);
+    }
+
     public function createSftpUser(int $userId): void
     {
         if (! empty($this->sftpPublicKey[$userId])) {
@@ -95,6 +108,8 @@ new #[Title('User Management')] class extends Component
             'email' => $this->email,
             'password' => $plainPassword,
         ]);
+
+        $user->markEmailAsVerified();
 
         Mail::to($user)->send(new NewUserWelcome($user, $plainPassword));
 
@@ -145,7 +160,16 @@ new #[Title('User Management')] class extends Component
             @foreach ($this->users as $user)
                 <flux:table.row>
                     <flux:table.cell>{{ $user->name }}</flux:table.cell>
-                    <flux:table.cell>{{ $user->email }}</flux:table.cell>
+                    <flux:table.cell>
+                        <div class="flex flex-wrap items-center gap-2">
+                            {{ $user->email }}
+                            @if ($user->hasVerifiedEmail())
+                                <flux:badge color="green" size="sm">{{ __('Verified') }}</flux:badge>
+                            @else
+                                <flux:badge color="red" size="sm">{{ __('Unverified') }}</flux:badge>
+                            @endif
+                        </div>
+                    </flux:table.cell>
                     <flux:table.cell>
                         <div class="flex flex-wrap gap-1">
                             @foreach ($user->permissions as $permission)
@@ -169,6 +193,19 @@ new #[Title('User Management')] class extends Component
                     <flux:table.row>
                         <flux:table.cell colspan="5" class="bg-zinc-50 dark:bg-zinc-800/50">
                             <div class="flex flex-col gap-6 py-3 px-1">
+
+                                {{-- Email verification --}}
+                                @if (! $user->hasVerifiedEmail())
+                                    <div>
+                                        <flux:heading size="sm" class="mb-2">{{ __('Email address') }}</flux:heading>
+                                        <flux:text class="mb-2">
+                                            {{ __('Apps that need a verified address will turn this person away.') }}
+                                        </flux:text>
+                                        <flux:button size="sm" wire:click="markEmailAsVerified({{ $user->id }})">
+                                            {{ __('Mark as verified') }}
+                                        </flux:button>
+                                    </div>
+                                @endif
 
                                 {{-- Permissions --}}
                                 <div>
