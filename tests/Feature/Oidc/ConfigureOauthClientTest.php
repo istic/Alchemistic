@@ -30,19 +30,25 @@ test('it sets and clears the permission people need', function () {
     expect($this->client->refresh()->required_permission)->toBeNull();
 });
 
-test('it changes nothing when given a mistake', function (array $options) {
-    ($this->configure)($options + ['--add-redirect' => ['https://good.test/']])->assertFailed();
+test('it changes nothing when given a mistake', function (array $options, string $message) {
+    ($this->configure)($options + ['--add-redirect' => ['https://good.test/']])->expectsOutputToContain($message)->assertFailed();
 
     expect($this->client->refresh()->redirect_uris)->toBe(['https://one.test/callback'])
         ->and($this->client->required_permission)->toBeNull();
 })->with([
-    'unknown permission' => [['--permission' => 'ludoisitc']],
-    'not https' => [['--add-redirect' => ['http://two.test/']]],
-    'not an address' => [['--add-redirect' => ['two.test']]],
-    'address it does not have' => [['--remove-redirect' => ['https://nope.test/']]],
+    'unknown permission' => [['--permission' => 'ludoisitc'], 'Permission [ludoisitc] not found.'],
+    'not https' => [['--add-redirect' => ['http://two.test/']], '[http://two.test/] is not an https:// address.'],
+    'not an address' => [['--add-redirect' => ['two.test']], '[two.test] is not an https:// address.'],
+    'address it does not have' => [['--remove-redirect' => ['https://nope.test/']], '[https://nope.test/]'],
 ]);
 
 test('it needs a client that exists', function () {
     $this->artisan('oauth:client', ['client' => 'nope'])->assertFailed();
     expect(Client::query()->count())->toBe(1);
+});
+
+test('it can always show a client', function () {
+    $this->client->forceFill(['required_permission' => 'since_deleted'])->save();
+
+    ($this->configure)([])->expectsOutputToContain('since_deleted')->assertSuccessful();
 });
