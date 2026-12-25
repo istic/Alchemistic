@@ -36,6 +36,7 @@ test('it changes nothing when given a mistake', function (array $options, string
     expect($this->client->refresh()->redirect_uris)->toBe(['https://one.test/callback'])
         ->and($this->client->required_permission)->toBeNull();
 })->with([
+    'blank permission' => [['--permission' => ''], 'or none'],
     'unknown permission' => [['--permission' => 'ludoisitc'], 'Permission [ludoisitc] not found.'],
     'not https' => [['--add-redirect' => ['http://two.test/']], '[http://two.test/] is not an https:// address.'],
     'not an address' => [['--add-redirect' => ['two.test']], '[two.test] is not an https:// address.'],

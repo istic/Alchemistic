@@ -31,10 +31,11 @@ class UpdateOauthClient
         ], [
             'redirect_uris' => ['required', 'array'],
             'redirect_uris.*' => Rule::forEach(fn (?string $address) => in_array($address, $client->redirect_uris, true) ? [] : ['required', 'string', 'url:https']),
-            'required_permission' => ['nullable', 'string', Rule::exists(Permission::class, 'name')],
+            'required_permission' => $requiredPermission === null ? [] : ['required', 'string', Rule::exists(Permission::class, 'name')],
         ], [
             'redirect_uris.required' => 'The client needs at least one return address.',
             'redirect_uris.*' => '[:input] is not an https:// address.',
+            'required_permission.required' => 'Choose a permission, or none to let everyone in.',
             'required_permission.exists' => 'Permission [:input] not found.',
         ])->validate();
 

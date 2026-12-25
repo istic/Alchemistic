@@ -38,5 +38,6 @@ test('it names the field that is wrong and saves nothing', function (array $addr
 })->with([
     'not https' => [['https://one.test/', 'http://two.test/'], 'ludoistic', 'redirect_uris.1'],
     'no addresses' => [[], 'ludoistic', 'redirect_uris'],
+    'blank permission' => [['https://one.test/'], '', 'required_permission'],
     'unknown permission' => [['https://one.test/'], 'ludoisitc', 'required_permission'],
 ]);
