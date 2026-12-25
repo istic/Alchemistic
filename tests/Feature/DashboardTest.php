@@ -32,3 +32,11 @@ test('people with an unverified address are asked to verify it', function () {
     $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
     $this->get(route('profile.edit'))->assertOk();
 });
+
+test('Ludoistic is only offered to people with access', function (string $page) {
+    $user = User::factory()->create();
+    $this->actingAs($user)->get(route($page))->assertOk()->assertDontSee('https://ludoistic.com');
+
+    $user->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'ludoistic'], ['label' => 'Ludoistic']));
+    $this->actingAs($user->fresh())->get(route($page))->assertOk()->assertSee('https://ludoistic.com');
+})->with(['dashboard', 'profile.edit']);

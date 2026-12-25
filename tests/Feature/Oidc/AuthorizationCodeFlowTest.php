@@ -60,6 +60,7 @@ test('authorization code with PKCE issues tokens including an id_token with perm
 
     expect($idToken->claims()->get('sub'))->toBe((string) $user->id);
     expect($idToken->claims()->get('email'))->toBe($user->email);
+    expect($idToken->claims()->get('preferred_username'))->toBe($user->preferredUsername());
     expect($idToken->claims()->get('permissions'))->toBe(['admin']);
 });
 

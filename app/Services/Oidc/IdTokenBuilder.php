@@ -26,6 +26,7 @@ class IdTokenBuilder
             ->expiresAt($now->modify('+1 hour'))
             ->withHeader('kid', OidcKey::kid())
             ->withClaim('name', $user->name)
+            ->withClaim('preferred_username', $user->preferredUsername())
             ->withClaim('email', $user->email)
             ->withClaim('email_verified', $user->email_verified_at !== null)
             ->withClaim('permissions', $user->permissions()->pluck('name')->values()->all());
