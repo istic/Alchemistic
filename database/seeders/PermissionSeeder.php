@@ -14,6 +14,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'sftp_access', 'label' => 'SFTP Access'],
             ['name' => 'imap_access', 'label' => 'IMAP Access'],
             ['name' => 'helpdesk', 'label' => 'Helpdesk'],
+            ['name' => 'ludoistic', 'label' => 'Ludoistic'],
         ];
 
         foreach ($permissions as $permission) {

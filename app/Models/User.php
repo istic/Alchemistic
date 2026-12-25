@@ -62,6 +62,21 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         return false;
     }
 
+    /**
+     * The name to suggest for this person's account on other services. It isn't unique.
+     */
+    public function preferredUsername(): string
+    {
+        $name = Str::of($this->name)
+            ->ascii()
+            ->replaceMatches('/[^A-Za-z0-9 _.-]/', '')
+            ->squish()
+            ->limit(50, '')
+            ->trim();
+
+        return $name->isEmpty() ? 'user-'.$this->getKey() : $name->toString();
+    }
+
     public function initials(): string
     {
         return Str::of($this->name)

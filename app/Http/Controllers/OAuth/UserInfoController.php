@@ -17,6 +17,7 @@ class UserInfoController
         return response()->json([
             'sub' => (string) $user->getKey(),
             'name' => $user->name,
+            'preferred_username' => $user->preferredUsername(),
             'email' => $user->email,
             'email_verified' => $user->email_verified_at !== null,
             'permissions' => $user->permissions()->pluck('name')->values()->all(),
