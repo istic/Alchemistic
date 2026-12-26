@@ -78,3 +78,34 @@ test('it does not return people to an app that has been revoked', function () {
 
     $this->actingAs($this->user)->get(($this->logoutUrl)())->assertOk()->assertSee('You are logged out');
 });
+
+test('another site cannot confirm for them', function () {
+    $this->app['env'] = 'local';
+
+    $this->actingAs($this->user)->post('/oauth/logout')->assertStatus(419);
+
+    $this->assertAuthenticatedAs($this->user);
+});
+
+test('apps can still ask for tokens without a form token', function () {
+    $this->app['env'] = 'local';
+
+    expect($this->post('/oauth/token')->status())->not->toBe(419);
+});
+
+test('an app can name itself when it has no login token', function () {
+    $this->get(($this->logoutUrl)(['id_token_hint' => null, 'client_id' => $this->client->getKey()]))
+        ->assertRedirect('https://ludoistic.test/bye?site=3&state=xyz');
+});
+
+test('it does not return people to an app it does not know', function (string $clientId) {
+    $this->get(($this->logoutUrl)(['id_token_hint' => null, 'client_id' => $clientId]))
+        ->assertOk()->assertSee('You are logged out');
+})->with(['not an id' => 'nonsense', 'an unknown id' => '01a2b2bd-0000-7000-8000-000000000000']);
+
+test('it refuses a login token from a different app', function () {
+    $this->actingAs($this->user)->get(($this->logoutUrl)(['client_id' => '01a2b2bd-0000-7000-8000-000000000000']))
+        ->assertBadRequest();
+
+    $this->assertAuthenticatedAs($this->user);
+});

@@ -21,6 +21,8 @@ class LogoutController
         $hint = IdTokenHint::parse($request->query('id_token_hint'));
         $clientId = $hint->clientId ?? $request->query('client_id');
 
+        abort_if($request->filled('client_id') && $request->query('client_id') !== $clientId, 400, 'client_id does not match id_token_hint.');
+
         if ($request->user() && $hint?->userId !== (string) $request->user()->getKey()) {
             return view('oauth.logout', [
                 'fields' => array_filter([
