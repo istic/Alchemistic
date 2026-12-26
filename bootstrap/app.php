@@ -12,12 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // /oauth/* routes live in routes/oauth.php, required from routes/web.php,
-        // so they inherit the `web` group (session, CSRF) even though most of
-        // them are hit by external, session-less OAuth/OIDC clients rather than
-        // browsers with a CSRF token.
+        // Apps call these directly, with no session or form token. Anything else
+        // under /oauth is used by people in a browser, so it stays protected.
         $middleware->validateCsrfTokens(except: [
-            'oauth/*',
+            'oauth/token',
+            'oauth/userinfo',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

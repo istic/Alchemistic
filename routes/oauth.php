@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\OAuth\DiscoveryController;
 use App\Http\Controllers\OAuth\JwksController;
+use App\Http\Controllers\OAuth\LogoutController;
 use App\Http\Controllers\OAuth\TokenController;
 use App\Http\Controllers\OAuth\UserInfoController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,11 @@ Route::post('/oauth/token', [TokenController::class, 'issueToken'])
 Route::match(['get', 'post'], '/oauth/userinfo', [UserInfoController::class, 'show'])
     ->middleware('auth:api')
     ->name('oidc.userinfo');
+
+Route::middleware('web')->group(function () {
+    Route::get('/oauth/logout', [LogoutController::class, 'show'])->name('oidc.logout');
+    Route::post('/oauth/logout', [LogoutController::class, 'confirm'])->name('oidc.logout.confirm');
+});
 
 Route::get('/oauth/jwks', JwksController::class)->name('oidc.jwks');
 

@@ -127,6 +127,22 @@ document's `jwks_uri`. Any standard OIDC/JWT library can verify the
 signature and decode the claims from this without further Alchemistic-specific
 code.
 
+## 7. Logging out
+
+To log someone out of Alchemistic as well as your app, end your own session,
+then send their browser to `/oauth/logout` (`end_session_endpoint` in the
+discovery document) with:
+
+- `id_token_hint` — the `id_token` you were given. It can have expired. Without
+  it, or if someone else is logged in, Alchemistic asks before logging out
+- `post_logout_redirect_uri` — where to send them afterwards. It must have the
+  same scheme, domain and port as one of the client's redirect URIs, or they
+  stay on an Alchemistic page that says they're logged out
+- `state` — optional, added to that address when they return
+- `client_id` — only needed without an `id_token_hint`
+
+Other apps they're signed in to keep their own sessions.
+
 ## Grant types explicitly not supported
 
 `client_credentials`, `password`, and `device_code` are all rejected by the
@@ -156,7 +172,7 @@ permission. What they can do on each site is set in WordPress.
 2. Copy [`ludoistic-login-relay.php`](../contrib/wordpress/ludoistic-login-relay.php)
    into WordPress's `wp-content/mu-plugins` folder, creating the folder if it
    isn't there. It loads by itself, with nothing to activate. It passes people
-   back to the site they started on, and makes sign-in cookies work on sites
+   back to the site they started on, for logging out too, and makes sign-in cookies work on sites
    with their own domain. Without it, only ludoistic.com can sign people in.
 
    If `wp-config.php` sets `COOKIE_DOMAIN`, remove that line, because it
@@ -174,11 +190,16 @@ permission. What they can do on each site is set in WordPress.
    define( 'OIDC_ENDPOINT_TOKEN_URL', 'https://alchemistic.example/oauth/token' );
    define( 'OIDC_ENDPOINT_USERINFO_URL', 'https://alchemistic.example/oauth/userinfo' );
    define( 'OIDC_ENDPOINT_JWKS_URL', 'https://alchemistic.example/oauth/jwks' );
+   define( 'OIDC_ENDPOINT_LOGOUT_URL', 'https://alchemistic.example/oauth/logout' );
    define( 'OIDC_LINK_EXISTING_USERS', 1 );
    define( 'OIDC_REDIRECT_USER_BACK', 1 );
    ```
 
    `OIDC_ISSUER` must match `issuer` in the discovery document exactly.
+
+   To skip WordPress's own login page, also set `OIDC_LOGIN_TYPE` to `'auto'`.
+   Nobody can use a WordPress password while that's set, so change it to
+   `'button'` if Alchemistic is ever unavailable.
 
 4. Install the plugin for the whole network:
 
