@@ -10,6 +10,7 @@ test('discovery document exposes the expected endpoints', function () {
         'authorization_endpoint' => config('app.url').'/oauth/authorize',
         'token_endpoint' => config('app.url').'/oauth/token',
         'userinfo_endpoint' => config('app.url').'/oauth/userinfo',
+        'end_session_endpoint' => config('app.url').'/oauth/logout',
         'jwks_uri' => config('app.url').'/oauth/jwks',
     ]);
 });
