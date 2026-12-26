@@ -150,12 +150,17 @@ permission. What they can do on each site is set in WordPress.
    php artisan oauth:client <client-id> --permission=ludoistic
    ```
 
-2. Add every other site's return address. Repeat this for each new site, and
-   when a site moves to another domain:
+   This is the only return address needed. The relay in the next step covers
+   every other site, including ones with their own domain.
 
-   ```bash
-   php artisan oauth:client <client-id> --add-redirect="https://<site domain>/wp-admin/admin-ajax.php?action=openid-connect-authorize"
-   ```
+2. Copy [`ludoistic-login-relay.php`](../contrib/wordpress/ludoistic-login-relay.php)
+   into WordPress's `wp-content/mu-plugins` folder, creating the folder if it
+   isn't there. It loads by itself, with nothing to activate. It passes people
+   back to the site they started on, and makes sign-in cookies work on sites
+   with their own domain. Without it, only ludoistic.com can sign people in.
+
+   If `wp-config.php` sets `COOKIE_DOMAIN`, remove that line, because it
+   overrides the relay.
 
 3. In WordPress's `wp-config.php`, above the "stop editing" line, add these
    settings, which apply to every site:
@@ -186,4 +191,5 @@ it has the same email address and Alchemistic has verified that address. After
 that people are recognised by `sub`, so changing the address in Alchemistic
 doesn't affect sign-in, but WordPress keeps the old address. Someone new
 becomes a Subscriber on the first site they sign in to, and has to be added to
-any others in WordPress.
+any others in WordPress. Until then, those sites sign them in but show an error
+in place of the dashboard.
