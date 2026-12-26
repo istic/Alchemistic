@@ -16,6 +16,7 @@ test('userinfo returns oidc claims for the token owner', function () {
     $response->assertOk()->assertJson([
         'sub' => (string) $user->id,
         'name' => 'Ada Lovelace',
+        'preferred_username' => 'Ada Lovelace',
         'email' => 'ada@example.test',
         'email_verified' => false,
         'permissions' => ['admin'],

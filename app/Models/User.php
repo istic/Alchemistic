@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +14,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
-class User extends Authenticatable implements OAuthenticatable
+class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, TwoFactorAuthenticatable;
@@ -60,6 +60,21 @@ class User extends Authenticatable implements OAuthenticatable
         }
 
         return false;
+    }
+
+    /**
+     * The name to suggest for this person's account on other services. It isn't unique.
+     */
+    public function preferredUsername(): string
+    {
+        $name = Str::of($this->name)
+            ->ascii()
+            ->replaceMatches('/[^A-Za-z0-9 _.-]/', '')
+            ->squish()
+            ->limit(50, '')
+            ->trim();
+
+        return $name->isEmpty() ? 'user-'.$this->getKey() : $name->toString();
     }
 
     public function initials(): string

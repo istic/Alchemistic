@@ -32,6 +32,19 @@ automatic.
 
 Note the **Client ID** printed at the end; the consuming app needs it.
 
+To change the client later, or see its current settings, use `oauth:client`:
+
+```bash
+php artisan oauth:client <client-id> --add-redirect=https://example.com/callback
+php artisan oauth:client <client-id> --remove-redirect=https://example.com/callback
+php artisan oauth:client <client-id> --permission=helpdesk
+```
+
+`--permission` limits who can sign in. Anyone without that permission sees a
+"You don't have access" page and never reaches the client. Admins always get
+in. `--permission=none` lets everyone in, which is the default. The check
+happens at sign-in, so it doesn't end sessions or tokens that already exist.
+
 ## 2. Endpoints
 
 | Endpoint | URL |
@@ -101,6 +114,8 @@ Bearer token, requires the `openid` scope) return:
 
 - `sub` — Alchemistic user id
 - `name`, `email`, `email_verified`
+- `preferred_username` — the name in plain letters, for clients that create
+  accounts. It isn't unique and can change, so identify people by `sub`
 - `permissions` — array of permission names (`$user->permissions()->pluck('name')`)
 - `nonce` — only on the `id_token`, only if one was supplied at step 3
 
@@ -119,3 +134,62 @@ token endpoint (`unsupported_grant_type`), even though some are technically
 wired up inside Passport/League's `AuthorizationServer`. If a client needs
 machine-to-machine access rather than user SSO, this isn't the right
 integration — talk to the Alchemistic maintainers.
+
+## WordPress (Ludoistic)
+
+Ludoistic's WordPress multisite signs people in with the
+[OpenID Connect Generic](https://wordpress.org/plugins/daggerhart-openid-connect-generic/)
+plugin. Alchemistic only decides who can sign in, with the `ludoistic`
+permission. What they can do on each site is set in WordPress.
+
+1. Register a confidential client (step 1) called `Ludoistic`, with
+   `https://ludoistic.com/wp-admin/admin-ajax.php?action=openid-connect-authorize`
+   as its redirect URI, then limit it:
+
+   ```bash
+   php artisan oauth:client <client-id> --permission=ludoistic
+   ```
+
+   This is the only return address needed. The relay in the next step covers
+   every other site, including ones with their own domain.
+
+2. Copy [`ludoistic-login-relay.php`](../contrib/wordpress/ludoistic-login-relay.php)
+   into WordPress's `wp-content/mu-plugins` folder, creating the folder if it
+   isn't there. It loads by itself, with nothing to activate. It passes people
+   back to the site they started on, and makes sign-in cookies work on sites
+   with their own domain. Without it, only ludoistic.com can sign people in.
+
+   If `wp-config.php` sets `COOKIE_DOMAIN`, remove that line, because it
+   overrides the relay.
+
+3. In WordPress's `wp-config.php`, above the "stop editing" line, add these
+   settings, which apply to every site:
+
+   ```php
+   define( 'OIDC_CLIENT_ID', '<client-id>' );
+   define( 'OIDC_CLIENT_SECRET', '<client-secret>' );
+   define( 'OIDC_CLIENT_SCOPE', 'openid profile email' );
+   define( 'OIDC_ISSUER', 'https://alchemistic.example' );
+   define( 'OIDC_ENDPOINT_LOGIN_URL', 'https://alchemistic.example/oauth/authorize' );
+   define( 'OIDC_ENDPOINT_TOKEN_URL', 'https://alchemistic.example/oauth/token' );
+   define( 'OIDC_ENDPOINT_USERINFO_URL', 'https://alchemistic.example/oauth/userinfo' );
+   define( 'OIDC_ENDPOINT_JWKS_URL', 'https://alchemistic.example/oauth/jwks' );
+   define( 'OIDC_LINK_EXISTING_USERS', 1 );
+   define( 'OIDC_REDIRECT_USER_BACK', 1 );
+   ```
+
+   `OIDC_ISSUER` must match `issuer` in the discovery document exactly.
+
+4. Install the plugin for the whole network:
+
+   ```bash
+   wp plugin install daggerhart-openid-connect-generic --activate-network
+   ```
+
+An existing WordPress account is linked the first time its owner signs in, if
+it has the same email address and Alchemistic has verified that address. After
+that people are recognised by `sub`, so changing the address in Alchemistic
+doesn't affect sign-in, but WordPress keeps the old address. Someone new
+becomes a Subscriber on the first site they sign in to, and has to be added to
+any others in WordPress. Until then, those sites sign them in but show an error
+in place of the dashboard.

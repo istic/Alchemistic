@@ -178,6 +178,10 @@ jobs:
               echo "ERROR: docker compose pull failed or timed out after 300s"
               exit 1
             }
+            docker compose run --rm -T app php artisan migrate --force || {
+              echo "ERROR: migrations failed, leaving the running version in place"
+              exit 1
+            }
             docker compose up -d || {
               echo "ERROR: docker compose up -d failed"
               docker compose ps

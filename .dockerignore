@@ -10,6 +10,7 @@ storage/framework/views
 storage/logs
 bootstrap/cache
 tests
+contrib
 docs
 docker-compose*.yml
 *.md
