@@ -153,7 +153,7 @@ permission. What they can do on each site is set in WordPress.
    This is the only return address needed. The relay in the next step covers
    every other site, including ones with their own domain.
 
-2. Copy [`ludoistic-login-relay.php`](wordpress/ludoistic-login-relay.php)
+2. Copy [`ludoistic-login-relay.php`](../contrib/wordpress/ludoistic-login-relay.php)
    into WordPress's `wp-content/mu-plugins` folder, creating the folder if it
    isn't there. It loads by itself, with nothing to activate. It passes people
    back to the site they started on, and makes sign-in cookies work on sites

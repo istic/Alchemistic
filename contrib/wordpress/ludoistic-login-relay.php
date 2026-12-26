@@ -2,9 +2,15 @@
 
 /**
  * Plugin Name: Ludoistic login relay
+ * Plugin URI: https://github.com/istic/Alchemistic/tree/main/contrib/wordpress
  * Description: Lets every site on the network sign in with the main site's return address, so Alchemistic only needs to know one.
  *
  * Goes in wp-content/mu-plugins. Works with OpenID Connect Generic.
+ *
+ * This is a copy. The original is contrib/wordpress/ludoistic-login-relay.php
+ * in https://github.com/istic/Alchemistic, so make changes there. Setup is
+ * explained in that repository's docs/oauth-clients.md:
+ * https://github.com/istic/Alchemistic/blob/main/docs/oauth-clients.md#wordpress-ludoistic
  *
  * Alchemistic sends everyone back to the main site. The main site looks up
  * which site the sign-in started on and passes the person on to it, where the
