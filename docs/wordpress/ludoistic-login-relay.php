@@ -10,8 +10,8 @@
  * which site the sign-in started on and passes the person on to it, where the
  * plugin finishes and checks the sign-in as usual.
  */
-if (! defined('ABSPATH')) {
-    exit;
+if (! defined('ABSPATH') || ! is_multisite()) {
+    return;
 }
 
 /** Give Alchemistic the main site's return address, whichever site this is. */
