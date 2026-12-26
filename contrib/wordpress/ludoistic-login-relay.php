@@ -7,9 +7,9 @@
  *
  * Goes in wp-content/mu-plugins. Works with OpenID Connect Generic.
  *
- * This is a copy. The original is contrib/wordpress/ludoistic-login-relay.php
- * in https://github.com/istic/Alchemistic, so make changes there. Setup is
- * explained in that repository's docs/oauth-clients.md:
+ * Maintained as contrib/wordpress/ludoistic-login-relay.php in
+ * https://github.com/istic/Alchemistic, so make changes there and copy them to
+ * WordPress. Setup is explained in that repository's docs/oauth-clients.md:
  * https://github.com/istic/Alchemistic/blob/main/docs/oauth-clients.md#wordpress-ludoistic
  *
  * Alchemistic sends everyone back to the main site. The main site looks up
