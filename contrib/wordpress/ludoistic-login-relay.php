@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Ludoistic login relay
  * Plugin URI: https://github.com/istic/Alchemistic/tree/main/contrib/wordpress
- * Description: Lets every site on the network sign in with the main site's return address, so Alchemistic only needs to know one.
+ * Description: Lets every site on the network sign in and out with the main site's return address, so Alchemistic only needs to know one.
  *
  * Goes in wp-content/mu-plugins. Works with OpenID Connect Generic.
  *
@@ -15,6 +15,7 @@
  * Alchemistic sends everyone back to the main site. The main site looks up
  * which site the sign-in started on and passes the person on to it, where the
  * plugin finishes and checks the sign-in as usual.
+ * Logging out comes back the same way.
  */
 if (! defined('ABSPATH') || ! is_multisite()) {
     return;
@@ -71,3 +72,27 @@ function ludoistic_relay_login(): void
 }
 add_action('wp_ajax_openid-connect-authorize', 'ludoistic_relay_login', 1);
 add_action('wp_ajax_nopriv_openid-connect-authorize', 'ludoistic_relay_login', 1);
+
+/** Come back from logging out by way of the main site too, after the plugin sets the address at priority 99. */
+add_filter('logout_redirect', function (string $url): string {
+    if (is_main_site() || ! str_contains($url, 'post_logout_redirect_uri=')) {
+        return $url;
+    }
+
+    $returnAddress = get_admin_url(get_main_site_id(), 'admin-ajax.php?action=ludoistic-logged-out&site='.get_current_blog_id());
+
+    return add_query_arg('post_logout_redirect_uri', rawurlencode($returnAddress), $url);
+}, 100);
+
+/** Pass someone who has logged out on to the front page of the site they left. */
+function ludoistic_relay_logout(): void
+{
+    $siteId = $_GET['site'] ?? '';
+    $siteId = is_string($siteId) && ctype_digit($siteId) && get_site((int) $siteId) ? (int) $siteId : get_main_site_id();
+
+    nocache_headers();
+    wp_redirect(get_home_url($siteId, '/'));
+    exit;
+}
+add_action('wp_ajax_ludoistic-logged-out', 'ludoistic_relay_logout');
+add_action('wp_ajax_nopriv_ludoistic-logged-out', 'ludoistic_relay_logout');
