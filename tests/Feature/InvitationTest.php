@@ -6,6 +6,7 @@ use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Symfony\Component\Mailer\Exception\TransportException;
 
@@ -69,7 +70,7 @@ test('someone with an account or an invitation cannot be invited again', functio
     Mail::fake();
     $this->actingAs($this->admin);
 
-    foreach ([User::factory()->create()->email, Invitation::factory()->create()->email] as $email) {
+    foreach ([User::factory()->create()->email, Str::lower(User::factory()->create(['email' => 'Bob@Example.test'])->email), Invitation::factory()->create()->email] as $email) {
         Livewire::test('pages::admin.users')
             ->set('inviteEmail', $email)
             ->call('inviteUser')
@@ -130,11 +131,11 @@ test('an expired or unknown link creates nothing', function () {
 test('an invitation for an address that has since got an account creates nothing', function () {
     $invitation = Invitation::factory()->create();
     $token = $invitation->issueToken();
-    User::factory()->create(['email' => $invitation->email]);
+    User::factory()->create(['email' => Str::upper($invitation->email)]);
 
     ($this->acceptWith)($token)->assertSee('You already have an account');
 
-    expect(User::query()->where('email', $invitation->email)->count())->toBe(1);
+    $this->assertDatabaseMissing('users', ['email' => $invitation->email]);
 });
 
 test('usernames must be free and use plain characters', function (string $username) {

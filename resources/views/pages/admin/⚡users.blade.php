@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -107,13 +108,24 @@ new #[Title('User Management')] class extends Component
     public function inviteUser(): void
     {
         $this->inviteEmail = Str::lower(trim($this->inviteEmail));
+        $alreadyInvited = __('This person already has an account or a pending invitation.');
 
         $this->validate([
-            'inviteEmail' => ['required', 'email', 'max:255', 'unique:users,email', 'unique:invitations,email'],
+            'inviteEmail' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique(Invitation::class, 'email'),
+                function (string $attribute, mixed $value, Closure $fail) use ($alreadyInvited): void {
+                    if (User::emailIsTaken($value)) {
+                        $fail($alreadyInvited);
+                    }
+                },
+            ],
             'invitePermissions' => ['array'],
             'invitePermissions.*' => ['integer', 'exists:permissions,id'],
         ], [
-            'inviteEmail.unique' => __('This person already has an account or a pending invitation.'),
+            'inviteEmail.unique' => $alreadyInvited,
         ], [
             'inviteEmail' => 'email',
         ]);

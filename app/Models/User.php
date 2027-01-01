@@ -41,6 +41,14 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         ];
     }
 
+    /**
+     * Whether an address has an account, ignoring case because older accounts may have capitals.
+     */
+    public static function emailIsTaken(string $email): bool
+    {
+        return self::query()->whereRaw('lower(email) = ?', [Str::lower($email)])->exists();
+    }
+
     public function sftpUsers(): HasMany
     {
         return $this->hasMany(SftpUser::class);

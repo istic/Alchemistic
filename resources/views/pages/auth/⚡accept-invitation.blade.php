@@ -42,7 +42,7 @@ new #[Layout('layouts::auth')] #[Title('Accept your invitation')] class extends 
     #[Computed]
     public function emailIsTaken(): bool
     {
-        return User::query()->where('email', $this->invitation?->email)->exists();
+        return $this->invitation !== null && User::emailIsTaken($this->invitation->email);
     }
 
     public function accept(AcceptInvitation $acceptInvitation): void
