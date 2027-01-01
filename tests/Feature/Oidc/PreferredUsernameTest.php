@@ -13,3 +13,9 @@ test('usernames only use characters other services accept', function (string $na
     'nothing usable' => ['★★★', 'user-{id}'],
     'very long' => [str_repeat('ab ', 40), rtrim(str_repeat('ab ', 17), ' ')],
 ]);
+
+test('a username someone chose is used instead of their name', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace', 'username' => 'ada']);
+
+    expect($user->preferredUsername())->toBe('ada');
+});

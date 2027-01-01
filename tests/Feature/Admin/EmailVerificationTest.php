@@ -1,9 +1,7 @@
 <?php
 
-use App\Mail\NewUserWelcome;
 use App\Models\Permission;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
 use Laravel\Passport\Passport;
 use Livewire\Livewire;
 
@@ -68,20 +66,6 @@ test('someone who stops being an admin cannot mark an address as verified', func
     $page->call('markEmailAsVerified', $user->id)->assertForbidden();
 
     expect($user->refresh()->hasVerifiedEmail())->toBeFalse();
-});
-
-test('people an admin adds start out verified', function () {
-    Mail::fake();
-    $this->actingAs($this->admin);
-
-    Livewire::test('pages::admin.users')
-        ->set('name', 'Ada Lovelace')
-        ->set('email', 'ada@example.test')
-        ->call('createUser')
-        ->assertHasNoErrors();
-
-    expect(User::query()->where('email', 'ada@example.test')->sole()->hasVerifiedEmail())->toBeTrue();
-    Mail::assertSent(NewUserWelcome::class);
 });
 
 test('the migration verifies existing people without changing earlier dates', function () {

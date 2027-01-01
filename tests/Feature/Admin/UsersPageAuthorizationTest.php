@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Invitation;
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -43,18 +44,29 @@ test('someone who stops being an admin cannot give themselves admin back', funct
     expect($this->admin->permissions()->count())->toBe(0);
 });
 
-test('someone who stops being an admin cannot create a user', function () {
+test('someone who stops being an admin cannot invite anyone', function () {
     Mail::fake();
     $page = Livewire::test('pages::admin.users')
-        ->set('name', 'Ada Lovelace')
-        ->set('email', 'ada@example.test');
+        ->set('inviteEmail', 'ada@example.test');
     ($this->loseAdmin)();
 
-    $page->call('createUser')->assertForbidden();
+    $page->call('inviteUser')->assertForbidden();
 
-    $this->assertDatabaseMissing('users', ['email' => 'ada@example.test']);
+    $this->assertDatabaseCount('invitations', 0);
     Mail::assertNothingOutgoing();
 });
+
+test('someone who stops being an admin cannot resend or rescind an invitation', function (string $method) {
+    Mail::fake();
+    $invitation = Invitation::factory()->create();
+    $page = Livewire::test('pages::admin.users');
+    ($this->loseAdmin)();
+
+    $page->call($method, $invitation->id)->assertForbidden();
+
+    expect($invitation->fresh()->token)->toBe($invitation->token);
+    Mail::assertNothingOutgoing();
+})->with(['resendInvitation', 'rescindInvitation']);
 
 test('someone who stops being an admin cannot create an SFTP account', function () {
     $user = User::factory()->create();
@@ -76,6 +88,6 @@ test('someone who stops being an admin no longer gets the list of users', functi
         ->assertDontSee($addedLater->email);
 })->with([
     'when the page refreshes' => ['call', '$refresh'],
-    'when a property changes' => ['set', 'showCreateForm', true],
+    'when a property changes' => ['set', 'showInviteForm', true],
     'when selecting a user' => ['call', 'selectUser', 1],
 ]);

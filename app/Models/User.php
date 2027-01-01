@@ -21,6 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     protected $fillable = [
         'name',
+        'username',
         'email',
         'password',
     ];
@@ -63,10 +64,15 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     }
 
     /**
-     * The name to suggest for this person's account on other services. It isn't unique.
+     * The name to suggest for this person's account on other services. It is only
+     * unique once they have chosen a username.
      */
     public function preferredUsername(): string
     {
+        if ($this->username !== null) {
+            return $this->username;
+        }
+
         $name = Str::of($this->name)
             ->ascii()
             ->replaceMatches('/[^A-Za-z0-9 _.-]/', '')
