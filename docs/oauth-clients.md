@@ -114,8 +114,9 @@ Bearer token, requires the `openid` scope) return:
 
 - `sub` — Alchemistic user id
 - `name`, `email`, `email_verified`
-- `preferred_username` — the name in plain letters, for clients that create
-  accounts. It isn't unique and can change, so identify people by `sub`
+- `preferred_username` — their username, which is their name in plain letters
+  unless they chose another, for clients that create accounts. It can contain
+  spaces and can change, so identify people by `sub`
 - `permissions` — array of permission names (`$user->permissions()->pluck('name')`)
 - `nonce` — only on the `id_token`, only if one was supplied at step 3
 

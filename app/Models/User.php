@@ -21,6 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     protected $fillable = [
         'name',
+        'username',
         'email',
         'password',
     ];
@@ -38,6 +39,14 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Whether an address has an account, ignoring case because older accounts may have capitals.
+     */
+    public static function emailIsTaken(string $email): bool
+    {
+        return self::query()->whereRaw('lower(email) = ?', [Str::lower($email)])->exists();
     }
 
     public function sftpUsers(): HasMany
@@ -63,18 +72,30 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     }
 
     /**
-     * The name to suggest for this person's account on other services. It isn't unique.
+     * The name to suggest for this person's account on other services. It is only
+     * unique once they have chosen a username.
      */
     public function preferredUsername(): string
     {
-        $name = Str::of($this->name)
+        if ($this->username !== null) {
+            return $this->username;
+        }
+
+        return self::usernameFromName($this->name) ?: 'user-'.$this->getKey();
+    }
+
+    /**
+     * The username someone gets if they don't choose one. Empty if the name has no usable characters.
+     */
+    public static function usernameFromName(string $name): string
+    {
+        return Str::of($name)
             ->ascii()
             ->replaceMatches('/[^A-Za-z0-9 _.-]/', '')
             ->squish()
             ->limit(50, '')
-            ->trim();
-
-        return $name->isEmpty() ? 'user-'.$this->getKey() : $name->toString();
+            ->trim()
+            ->toString();
     }
 
     public function initials(): string
