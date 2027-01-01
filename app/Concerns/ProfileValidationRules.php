@@ -3,6 +3,8 @@
 namespace App\Concerns;
 
 use App\Models\User;
+use Closure;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 trait ProfileValidationRules
@@ -31,18 +33,36 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate usernames, which are stored in lower case.
+     * Get the validation rules used to validate usernames. Any name made by User::usernameFromName() fits.
      *
      * @return array<int, \Illuminate\Contracts\Validation\Rule|array<mixed>|string>
      */
     protected function usernameRules(?int $userId = null): array
     {
         return [
+            'required',
             'string',
-            'max:32',
-            'regex:/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/D',
-            Rule::unique(User::class, 'username')->ignore($userId),
+            'max:50',
+            'regex:/^(?=.*[A-Za-z0-9])[A-Za-z0-9 _.-]+$/D',
+            function (string $attribute, mixed $value, Closure $fail) use ($userId): void {
+                $isTaken = User::query()
+                    ->whereRaw('lower(username) = ?', [Str::lower($value)])
+                    ->when($userId, fn ($query) => $query->whereKeyNot($userId))
+                    ->exists();
+
+                if ($isTaken) {
+                    $fail('validation.unique')->translate();
+                }
+            },
         ];
+    }
+
+    /**
+     * Tidy a username from a form, using the person's name if they left it blank.
+     */
+    protected function usernameOrDefault(string $username, string $name): string
+    {
+        return Str::squish($username) ?: User::usernameFromName($name);
     }
 
     /**
@@ -51,7 +71,7 @@ trait ProfileValidationRules
     protected function usernameMessages(): array
     {
         return [
-            'username.regex' => __('Use only letters, numbers, dots, dashes and underscores, starting and ending with a letter or number.'),
+            'username.regex' => __('Use only unaccented letters, numbers, spaces, dots, dashes and underscores.'),
         ];
     }
 

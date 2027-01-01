@@ -4,7 +4,6 @@ use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -34,14 +33,13 @@ new #[Title('Profile settings')] class extends Component {
     {
         $user = Auth::user();
 
-        $this->username = Str::lower(trim($this->username));
+        $this->username = $this->usernameOrDefault($this->username, $this->name);
 
         $validated = $this->validate([
             ...$this->profileRules($user->id),
-            'username' => [$user->username === null ? 'nullable' : 'required', ...$this->usernameRules($user->id)],
+            'username' => $this->usernameRules($user->id),
         ], $this->usernameMessages());
 
-        $validated['username'] = $validated['username'] ?: null;
 
         $user->fill($validated);
 
@@ -116,9 +114,9 @@ new #[Title('Profile settings')] class extends Component {
             <flux:input
                 wire:model="username"
                 :label="__('Username')"
-                :description="__('Suggested to apps you log in to from here. You still log in with your email.')"
+                :description="__('Given to apps you log in to from here. Leave blank to use your name. You still log in with your email.')"
                 type="text"
-                maxlength="32"
+                maxlength="50"
                 autocapitalize="none"
                 autocomplete="username"
             />

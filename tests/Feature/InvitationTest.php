@@ -48,7 +48,7 @@ test('an invited person gets the permissions attached to the invitation and thei
 
     $user = User::query()->where('email', 'ada@example.test')->sole();
 
-    expect($user->username)->toBe('ada.l')
+    expect($user->username)->toBe('Ada.L')
         ->and($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->permissions()->pluck('name')->all())->toBe(['sftp_access']);
     $this->assertAuthenticatedAs($user);
@@ -145,14 +145,23 @@ test('usernames must be free and use plain characters', function (string $userna
 
     $this->assertDatabaseCount('invitations', 1);
 })->with([
-    'empty' => '',
     'taken' => 'taken',
     'taken in another case' => 'Taken',
-    'spaces' => 'ada lovelace',
     'accents' => 'zoë',
-    'leading dot' => '.ada',
-    'too long' => str_repeat('a', 33),
+    'only punctuation' => '...',
+    'too long' => str_repeat('a', 51),
 ]);
+
+test('leaving the username blank uses the name, unless it is taken or unusable', function () {
+    $token = Invitation::factory()->create()->issueToken();
+    User::factory()->create(['username' => 'ada lovelace']);
+
+    ($this->acceptWith)($token, ['username' => ''])->assertHasErrors('username');
+    ($this->acceptWith)($token, ['username' => '', 'name' => '★★★'])->assertHasErrors('username');
+    ($this->acceptWith)($token, ['username' => ' ', 'name' => 'Zoë Müller'])->assertHasNoErrors();
+
+    expect(User::query()->where('name', 'Zoë Müller')->sole()->username)->toBe('Zoe Muller');
+});
 
 test('the admin is told when an invitation cannot be emailed, and it stays to be resent', function () {
     Exceptions::fake();

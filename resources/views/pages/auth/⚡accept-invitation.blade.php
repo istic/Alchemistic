@@ -7,7 +7,6 @@ use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -52,11 +51,11 @@ new #[Layout('layouts::auth')] #[Title('Accept your invitation')] class extends 
             return;
         }
 
-        $this->username = Str::lower(trim($this->username));
+        $this->username = $this->usernameOrDefault($this->username, $this->name);
 
         $validated = $this->validate([
             'name' => $this->nameRules(),
-            'username' => ['required', ...$this->usernameRules()],
+            'username' => $this->usernameRules(),
             'password' => $this->passwordRules(),
         ], $this->usernameMessages());
 
@@ -102,10 +101,9 @@ new #[Layout('layouts::auth')] #[Title('Accept your invitation')] class extends 
             <flux:input
                 wire:model="username"
                 :label="__('Username')"
-                :description="__('Letters, numbers, dots, dashes and underscores.')"
+                :description="__('Leave blank to use your name.')"
                 type="text"
-                required
-                maxlength="32"
+                maxlength="50"
                 autocapitalize="none"
                 autocomplete="username"
             />

@@ -73,14 +73,21 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             return $this->username;
         }
 
-        $name = Str::of($this->name)
+        return self::usernameFromName($this->name) ?: 'user-'.$this->getKey();
+    }
+
+    /**
+     * The username someone gets if they don't choose one. Empty if the name has no usable characters.
+     */
+    public static function usernameFromName(string $name): string
+    {
+        return Str::of($name)
             ->ascii()
             ->replaceMatches('/[^A-Za-z0-9 _.-]/', '')
             ->squish()
             ->limit(50, '')
-            ->trim();
-
-        return $name->isEmpty() ? 'user-'.$this->getKey() : $name->toString();
+            ->trim()
+            ->toString();
     }
 
     public function initials(): string
