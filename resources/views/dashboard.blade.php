@@ -23,7 +23,7 @@
             </a>
             @endif
             @if (Auth::user()->hasPermission('ludoistic'))
-            <a class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700" href="https://ludoistic.com">
+            <a class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700" href="{{ config('services.ludoistic.login_url') }}">
                 <flux:icon name="book-open" class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
                 <p class="absolute inset-0 flex items-center justify-center text-lg font-medium">Ludoistic</p>
             </a>

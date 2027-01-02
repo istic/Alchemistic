@@ -31,7 +31,7 @@
                     <flux:sidebar.item icon="lifebuoy" href="https://help.istic.systems">Helpdesk</flux:sidebar.item>
                 @endif
                 @if (Auth::user()->hasPermission('ludoistic'))
-                    <flux:sidebar.item icon="book-open" href="https://ludoistic.com">Ludoistic</flux:sidebar.item>
+                    <flux:sidebar.item icon="book-open" :href="config('services.ludoistic.login_url')">Ludoistic</flux:sidebar.item>
                 @endif
                     <flux:sidebar.item icon="chart-bar" href="https://analytics.istic.systems">Web Analytics</flux:sidebar.item>
                     <flux:sidebar.item icon="clock" href="https://signoz.svc.istic.systems/">Telemetry</flux:sidebar.item>

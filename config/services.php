@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    /*
+     * Signs people in to WordPress through Alchemistic, then lists their
+     * sites. "force_redirect" makes its OpenID Connect plugin skip the login form.
+     */
+    'ludoistic' => [
+        'login_url' => 'https://ludoistic.com/wp-login.php?force_redirect=1&redirect_to=https%3A%2F%2Fludoistic.com%2Fwp-admin%2Fmy-sites.php',
+    ],
+
 ];
