@@ -1,10 +1,14 @@
 <?php
 
+use App\Actions\Access\ApplyPendingServiceRoles;
+use App\Models\PendingServiceRole;
 use App\Models\User;
 use App\Services\Access\ManagedService;
 use App\Services\Access\ServiceRegistry;
 use App\Services\Access\ServiceRequestFailed;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -38,10 +42,16 @@ new class extends Component
     {
         $this->user = $user;
         $this->serviceKey = $serviceKey;
+        $this->load();
+    }
+
+    private function load(): void
+    {
+        $this->error = '';
 
         try {
             $resources = $this->service()->resources();
-            $held = $this->service()->rolesFor($user);
+            $held = $this->service()->rolesFor($this->user);
         } catch (ServiceRequestFailed $exception) {
             report($exception);
             $this->error = $exception->getMessage();
@@ -76,8 +86,39 @@ new class extends Component
             return;
         }
 
+        $this->pending()->where('resource_id', $resourceId)->each->delete();
+        unset($this->pending);
+
         $this->savedRoles[$resourceId] = $role;
         $this->dispatch('role-saved');
+    }
+
+    /**
+     * @return Collection<int, PendingServiceRole>
+     */
+    #[Computed]
+    public function pending(): Collection
+    {
+        return $this->user->pendingServiceRoles()->where('service', $this->serviceKey)->orderBy('resource_label')->get();
+    }
+
+    public function retryPending(ApplyPendingServiceRoles $applyPendingServiceRoles): void
+    {
+        $failure = $applyPendingServiceRoles->apply($this->user);
+
+        unset($this->pending);
+        $this->load();
+
+        if ($failure !== null) {
+            $this->error = $failure->getMessage();
+        }
+    }
+
+    public function discardPending(int $id): void
+    {
+        $this->user->pendingServiceRoles()->where('service', $this->serviceKey)->findOrFail($id)->delete();
+
+        unset($this->pending);
     }
 
     public function service(): ManagedService
@@ -96,6 +137,21 @@ new class extends Component
 
     @if ($error)
         <flux:callout class="mb-3" variant="danger" icon="exclamation-triangle" :heading="$error" />
+    @endif
+
+    @if ($this->pending->isNotEmpty())
+        <div class="mb-3 flex max-w-lg flex-col gap-2">
+            <div class="flex items-center justify-between gap-3">
+                <flux:text>{{ __('Waiting to be given. Something went wrong the first time.') }}</flux:text>
+                <flux:button size="sm" wire:click="retryPending">{{ __('Try again') }}</flux:button>
+            </div>
+            @foreach ($this->pending as $pending)
+                <div wire:key="pending-{{ $pending->id }}" class="flex items-center justify-between gap-3">
+                    <flux:text>{{ $pending->resource_label }}: {{ $this->service()->roles()[$pending->role] ?? $pending->role }}</flux:text>
+                    <flux:button size="sm" variant="ghost" wire:click="discardPending({{ $pending->id }})">{{ __('Discard') }}</flux:button>
+                </div>
+            @endforeach
+        </div>
     @endif
 
     <div class="flex max-w-lg flex-col gap-2">

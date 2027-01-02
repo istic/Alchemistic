@@ -2,12 +2,17 @@
 
 namespace App\Actions\Invitations;
 
+use App\Actions\Access\ApplyPendingServiceRoles;
 use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+use function Illuminate\Support\defer;
+
 class AcceptInvitation
 {
+    public function __construct(private ApplyPendingServiceRoles $applyPendingServiceRoles) {}
+
     /**
      * Turn an invitation into an account, or return null if its link no longer works.
      *
@@ -15,7 +20,7 @@ class AcceptInvitation
      */
     public function accept(string $token, array $details): ?User
     {
-        return DB::transaction(function () use ($token, $details): ?User {
+        $user = DB::transaction(function () use ($token, $details): ?User {
             $invitation = Invitation::findUsable($token, lock: true);
 
             if ($invitation === null) {
@@ -31,9 +36,16 @@ class AcceptInvitation
 
             $user->markEmailAsVerified();
             $user->permissions()->attach($invitation->permissions()->pluck('permissions.id'));
+            $invitation->pendingServiceRoles()->update(['user_id' => $user->id, 'invitation_id' => null]);
             $invitation->delete();
 
             return $user;
         });
+
+        if ($user !== null) {
+            defer(fn () => $this->applyPendingServiceRoles->apply($user));
+        }
+
+        return $user;
     }
 }
