@@ -44,6 +44,8 @@ php artisan oauth:client <client-id> --permission=helpdesk
 "You don't have access" page and never reaches the client. Admins always get
 in. `--permission=none` lets everyone in, which is the default. The check
 happens at sign-in, so it doesn't end sessions or tokens that already exist.
+Services listed in `config/access.php` are the exception: taking away their
+permission in Alchemistic signs the person out of them too.
 
 ## 2. Endpoints
 
@@ -223,6 +225,10 @@ changed there too.
    environment. Nothing about site roles appears in Alchemistic until that's
    set. Anyone with the secret can make themselves an administrator of any
    site, so treat it like a password.
+
+Taking away `ludoistic` ends their WordPress sessions but keeps their roles, in
+case they get it back. If they have a WordPress password or application password
+it still works, so remove those in WordPress too.
 
 Giving someone a role creates their WordPress account if they don't have one,
 so they can be set up before they first sign in. It also adds them to the main

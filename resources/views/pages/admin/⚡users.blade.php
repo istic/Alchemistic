@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Access\EndServiceSessions;
 use App\Mail\UserInvitation;
 use App\Models\Invitation;
 use App\Models\PendingServiceRole;
@@ -34,6 +35,8 @@ new #[Title('User Management')] class extends Component
     public bool $showInviteForm = false;
 
     public string $invitationError = '';
+
+    public string $sessionsError = '';
 
     public ?int $selectedUserId = null;
 
@@ -106,12 +109,21 @@ new #[Title('User Management')] class extends Component
     public function selectUser(int $id): void
     {
         $this->selectedUserId = $this->selectedUserId === $id ? null : $id;
+        $this->reset('sessionsError');
     }
 
     public function togglePermission(int $userId, int $permissionId): void
     {
-        User::findOrFail($userId)->permissions()->toggle($permissionId);
+        $user = User::findOrFail($userId);
+        $servicesBefore = $this->servicesFor($user);
+
+        $user->permissions()->toggle($permissionId);
+        $user->unsetRelation('permissions');
         unset($this->users);
+
+        $failure = app(EndServiceSessions::class)->end($user, $servicesBefore->diffKeys($this->servicesFor($user)));
+
+        $this->sessionsError = $failure === null ? '' : __('They may still be signed in.').' '.$failure->getMessage();
     }
 
     public function markEmailAsVerified(int $userId): void
@@ -469,6 +481,9 @@ new #[Title('User Management')] class extends Component
                                             </label>
                                         @endforeach
                                     </div>
+                                    @if ($sessionsError)
+                                        <flux:callout class="mt-3" variant="danger" icon="exclamation-triangle" :heading="$sessionsError" />
+                                    @endif
                                 </div>
 
                                 {{-- SFTP --}}

@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Listeners\AttachOidcIdToken;
 use App\Models\Passport\Client;
 use App\Models\SftpUser;
+use App\Models\User;
 use App\Observers\SftpUserObserver;
+use App\Observers\UserObserver;
 use App\Services\Oidc\AuthCodeRepository;
 use App\Services\Oidc\PendingIdToken;
 use Carbon\CarbonImmutable;
@@ -40,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         URL::forceScheme('https');
         SftpUser::observe(SftpUserObserver::class);
+        User::observe(UserObserver::class);
 
         Passport::useClientModel(Client::class);
 
