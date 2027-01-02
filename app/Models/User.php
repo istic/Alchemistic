@@ -59,6 +59,11 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         return $this->belongsToMany(Permission::class, 'user_permissions');
     }
 
+    public function pendingServiceRoles(): HasMany
+    {
+        return $this->hasMany(PendingServiceRole::class);
+    }
+
     public function hasPermission(string $name): bool
     {
         if ($this->permissions->contains('name', $name)) {

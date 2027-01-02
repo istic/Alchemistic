@@ -1,15 +1,22 @@
 <?php
 
+use App\Actions\Access\EndServiceSessions;
 use App\Mail\UserInvitation;
 use App\Models\Invitation;
+use App\Models\PendingServiceRole;
 use App\Models\Permission;
 use App\Models\User;
 use App\Rules\SshPublicKey;
+use App\Services\Access\ManagedService;
+use App\Services\Access\ServiceRegistry;
+use App\Services\Access\ServiceRequestFailed;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -22,9 +29,14 @@ new #[Title('User Management')] class extends Component
     /** @var array<int, int|string> */
     public array $invitePermissions = [];
 
+    /** @var array<string, array<int|string, string>> Service key => resource id => role */
+    public array $inviteRoles = [];
+
     public bool $showInviteForm = false;
 
     public string $invitationError = '';
+
+    public string $sessionsError = '';
 
     public ?int $selectedUserId = null;
 
@@ -46,7 +58,7 @@ new #[Title('User Management')] class extends Component
     #[Computed]
     public function invitations()
     {
-        return Invitation::with('permissions', 'inviter')->orderBy('email')->get();
+        return Invitation::with('permissions', 'inviter', 'pendingServiceRoles')->orderBy('email')->get();
     }
 
     #[Computed]
@@ -55,15 +67,63 @@ new #[Title('User Management')] class extends Component
         return Permission::orderBy('label')->get();
     }
 
+    /**
+     * @return Collection<string, ManagedService>
+     */
+    public function servicesFor(User $user): Collection
+    {
+        return app(ServiceRegistry::class)->availableTo($user);
+    }
+
+    /**
+     * The services that the permissions ticked on the invite form let someone use.
+     *
+     * @return Collection<string, array{service: ManagedService, resources: array<int|string, string>, error: string}>
+     */
+    #[Computed]
+    public function inviteServices(): Collection
+    {
+        $granted = $this->permissions->whereIn('id', $this->invitePermissions)->pluck('name');
+
+        return app(ServiceRegistry::class)->all()
+            ->filter(fn (ManagedService $service): bool => $granted->contains('admin') || $granted->contains($service->permission()))
+            ->map(function (ManagedService $service): array {
+                try {
+                    return ['service' => $service, 'resources' => $service->resources(), 'error' => ''];
+                } catch (ServiceRequestFailed $exception) {
+                    report($exception);
+
+                    return ['service' => $service, 'resources' => [], 'error' => $exception->getMessage()];
+                }
+            });
+    }
+
+    /**
+     * What a role is called, for a service that may no longer be set up.
+     */
+    public function roleLabel(PendingServiceRole $pending): string
+    {
+        return app(ServiceRegistry::class)->all()->get($pending->service)?->roles()[$pending->role] ?? $pending->role;
+    }
+
     public function selectUser(int $id): void
     {
         $this->selectedUserId = $this->selectedUserId === $id ? null : $id;
+        $this->reset('sessionsError');
     }
 
     public function togglePermission(int $userId, int $permissionId): void
     {
-        User::findOrFail($userId)->permissions()->toggle($permissionId);
+        $user = User::findOrFail($userId);
+        $servicesBefore = $this->servicesFor($user);
+
+        $user->permissions()->toggle($permissionId);
+        $user->unsetRelation('permissions');
         unset($this->users);
+
+        $failure = app(EndServiceSessions::class)->end($user, $servicesBefore->diffKeys($this->servicesFor($user)));
+
+        $this->sessionsError = $failure === null ? '' : __('They may still be signed in.').' '.$failure->getMessage();
     }
 
     public function markEmailAsVerified(int $userId): void
@@ -130,20 +190,74 @@ new #[Title('User Management')] class extends Component
             'inviteEmail' => 'email',
         ]);
 
+        $serviceRoles = $this->chosenServiceRoles();
+
         $invitation = new Invitation([
             'email' => $this->inviteEmail,
             'invited_by' => Auth::id(),
         ]);
 
-        $token = DB::transaction(function () use ($invitation): string {
+        $token = DB::transaction(function () use ($invitation, $serviceRoles): string {
             $token = $invitation->issueToken();
             $invitation->permissions()->attach($this->invitePermissions);
+            $invitation->pendingServiceRoles()->createMany($serviceRoles);
 
             return $token;
         });
 
-        $this->reset('inviteEmail', 'invitePermissions', 'showInviteForm');
+        $this->cancelInvite();
         $this->sendInvitation($invitation, $token);
+    }
+
+    /**
+     * Close the invite form and forget what was filled in.
+     */
+    public function cancelInvite(): void
+    {
+        $this->reset('inviteEmail', 'invitePermissions', 'inviteRoles', 'showInviteForm');
+        $this->resetErrorBag();
+        unset($this->inviteServices);
+    }
+
+    /**
+     * @return list<array{service: string, resource_id: string, resource_label: string, role: string}>
+     *
+     * @throws ValidationException
+     */
+    private function chosenServiceRoles(): array
+    {
+        $chosen = [];
+        $cleared = false;
+
+        foreach ($this->inviteServices as $serviceKey => ['service' => $service, 'resources' => $resources]) {
+            foreach ((array) ($this->inviteRoles[$serviceKey] ?? []) as $resourceId => $role) {
+                if ($role === '') {
+                    continue;
+                }
+
+                if (! is_string($role) || ! isset($resources[$resourceId], $service->roles()[$role])) {
+                    unset($this->inviteRoles[$serviceKey][$resourceId]);
+                    $cleared = true;
+
+                    continue;
+                }
+
+                $chosen[] = [
+                    'service' => $serviceKey,
+                    'resource_id' => (string) $resourceId,
+                    'resource_label' => $resources[$resourceId],
+                    'role' => $role,
+                ];
+            }
+        }
+
+        if ($cleared) {
+            throw ValidationException::withMessages([
+                'inviteRoles' => __('Some roles are not available any more and have been cleared. Check the roles, then send the invitation again.'),
+            ]);
+        }
+
+        return $chosen;
     }
 
     public function resendInvitation(int $invitationId): void
@@ -197,7 +311,7 @@ new #[Title('User Management')] class extends Component
             <form wire:submit="inviteUser" class="space-y-4">
                 <flux:input wire:model="inviteEmail" :label="__('Email')" type="email" required autofocus />
 
-                <flux:checkbox.group wire:model="invitePermissions" :label="__('Permissions')">
+                <flux:checkbox.group wire:model.live="invitePermissions" :label="__('Permissions')">
                     @foreach ($this->permissions as $permission)
                         <flux:checkbox
                             wire:key="invite-permission-{{ $permission->id }}"
@@ -207,11 +321,36 @@ new #[Title('User Management')] class extends Component
                     @endforeach
                 </flux:checkbox.group>
 
+                @foreach ($this->inviteServices as $serviceKey => ['service' => $service, 'resources' => $resources, 'error' => $serviceError])
+                    <div wire:key="invite-service-{{ $serviceKey }}" class="flex flex-col gap-2">
+                        <flux:heading size="sm">{{ __('Roles on :service', ['service' => $service->label()]) }}</flux:heading>
+                        @if ($serviceError)
+                            <flux:callout
+                                variant="warning"
+                                icon="exclamation-triangle"
+                                :heading="$serviceError"
+                                :text="__('You can still invite them, and choose their roles once they have joined.')"
+                            />
+                        @endif
+                        @foreach ($resources as $resourceId => $label)
+                            <div wire:key="invite-role-{{ $serviceKey }}-{{ $resourceId }}" class="grid grid-cols-2 items-center gap-3">
+                                <flux:text>{{ $label }}</flux:text>
+                                <x-role-select
+                                    wire:model="inviteRoles.{{ $serviceKey }}.{{ $resourceId }}"
+                                    :roles="$service->roles()"
+                                    :aria-label="__('Role on :name', ['name' => $label])"
+                                />
+                            </div>
+                        @endforeach
+                    </div>
+                @endforeach
+                <flux:error name="inviteRoles" />
+
                 <flux:text>{{ __('They choose their own name, username and password.') }}</flux:text>
 
                 <div class="flex items-center gap-3">
                     <flux:button type="submit" variant="primary">{{ __('Send invitation') }}</flux:button>
-                    <flux:button wire:click="$set('showInviteForm', false)" variant="ghost">{{ __('Cancel') }}</flux:button>
+                    <flux:button wire:click="cancelInvite" variant="ghost">{{ __('Cancel') }}</flux:button>
                 </div>
             </form>
         </flux:card>
@@ -246,6 +385,11 @@ new #[Title('User Management')] class extends Component
                                     @foreach ($invitation->permissions as $permission)
                                         <flux:badge color="{{ $permission->name === 'admin' ? 'amber' : 'zinc' }}" size="sm">
                                             {{ $permission->label }}
+                                        </flux:badge>
+                                    @endforeach
+                                    @foreach ($invitation->pendingServiceRoles as $pending)
+                                        <flux:badge color="blue" size="sm">
+                                            {{ $pending->resource_label }}: {{ $this->roleLabel($pending) }}
                                         </flux:badge>
                                     @endforeach
                                 </div>
@@ -356,6 +500,9 @@ new #[Title('User Management')] class extends Component
                                             </label>
                                         @endforeach
                                     </div>
+                                    @if ($sessionsError)
+                                        <flux:callout class="mt-3" variant="danger" icon="exclamation-triangle" :heading="$sessionsError" />
+                                    @endif
                                 </div>
 
                                 {{-- SFTP --}}
@@ -399,7 +546,15 @@ new #[Title('User Management')] class extends Component
                                     </div>
                                 @endif
 
-                                {{-- Future services go here, gated on their respective permission --}}
+                                {{-- Roles on other services --}}
+                                @foreach ($this->servicesFor($user) as $serviceKey => $service)
+                                    <livewire:pages::admin.service-access
+                                        lazy
+                                        wire:key="service-{{ $serviceKey }}-{{ $user->id }}-{{ $user->hasVerifiedEmail() ? 'verified' : 'unverified' }}"
+                                        :user="$user"
+                                        :service-key="$serviceKey"
+                                    />
+                                @endforeach
 
                             </div>
                         </flux:table.cell>
