@@ -210,7 +210,7 @@ permission. What they can do on each site is set in WordPress.
 
 Alchemistic's own Ludoistic links go to `wp-login.php?force_redirect=1`, which
 starts the sign-in straight away whatever `OIDC_LOGIN_TYPE` is, so people who are
-logged in to Alchemistic arrive signed in. The address is `services.ludoistic.login_url`
+logged in to Alchemistic arrive at the WordPress dashboard. The address is `services.ludoistic.login_url`
 in `config/services.php`.
 
 An existing WordPress account is linked the first time its owner signs in, if
