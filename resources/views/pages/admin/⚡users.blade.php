@@ -5,6 +5,9 @@ use App\Models\Invitation;
 use App\Models\Permission;
 use App\Models\User;
 use App\Rules\SshPublicKey;
+use App\Services\Access\ManagedService;
+use App\Services\Access\ServiceRegistry;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -53,6 +56,14 @@ new #[Title('User Management')] class extends Component
     public function permissions()
     {
         return Permission::orderBy('label')->get();
+    }
+
+    /**
+     * @return Collection<string, ManagedService>
+     */
+    public function servicesFor(User $user): Collection
+    {
+        return app(ServiceRegistry::class)->availableTo($user);
     }
 
     public function selectUser(int $id): void
@@ -399,7 +410,15 @@ new #[Title('User Management')] class extends Component
                                     </div>
                                 @endif
 
-                                {{-- Future services go here, gated on their respective permission --}}
+                                {{-- Roles on other services --}}
+                                @foreach ($this->servicesFor($user) as $serviceKey => $service)
+                                    <livewire:pages::admin.service-access
+                                        lazy
+                                        wire:key="service-{{ $serviceKey }}-{{ $user->id }}"
+                                        :user="$user"
+                                        :service-key="$serviceKey"
+                                    />
+                                @endforeach
 
                             </div>
                         </flux:table.cell>
