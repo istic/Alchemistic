@@ -41,6 +41,10 @@ return [
      */
     'ludoistic' => [
         'login_url' => 'https://ludoistic.com/wp-login.php?force_redirect=1&redirect_to=https%3A%2F%2Fludoistic.com%2Fwp-admin%2Fmy-sites.php',
+
+        // For seeing and setting site roles. See docs/oauth-clients.md.
+        'api_url' => env('LUDOISTIC_API_URL', 'https://ludoistic.com/wp-json/alchemistic/v1'),
+        'api_secret' => env('LUDOISTIC_API_SECRET'),
     ],
 
 ];
