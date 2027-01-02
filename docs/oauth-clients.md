@@ -156,8 +156,10 @@ integration — talk to the Alchemistic maintainers.
 
 Ludoistic's WordPress multisite signs people in with the
 [OpenID Connect Generic](https://wordpress.org/plugins/daggerhart-openid-connect-generic/)
-plugin. Alchemistic only decides who can sign in, with the `ludoistic`
-permission. What they can do on each site is set in WordPress.
+plugin. Alchemistic decides who can sign in, with the `ludoistic` permission.
+Admins can also see and set what each person can do on each site, from
+Alchemistic's Users page (step 5). WordPress keeps those roles, so they can be
+changed there too.
 
 1. Register a confidential client (step 1) called `Ludoistic`, with
    `https://ludoistic.com/wp-admin/admin-ajax.php?action=openid-connect-authorize`
@@ -208,18 +210,37 @@ permission. What they can do on each site is set in WordPress.
    wp plugin install daggerhart-openid-connect-generic --activate-network
    ```
 
+5. To manage site roles from Alchemistic, copy
+   [`alchemistic-access.php`](../contrib/wordpress/alchemistic-access.php) into
+   `wp-content/mu-plugins` as well. Generate a secret with
+   `openssl rand -hex 32`, and add it to `wp-config.php`:
+
+   ```php
+   define( 'ALCHEMISTIC_API_SECRET', '<secret>' );
+   ```
+
+   Then set `LUDOISTIC_API_SECRET` to the same value in Alchemistic's
+   environment. Nothing about site roles appears in Alchemistic until that's
+   set. Anyone with the secret can make themselves an administrator of any
+   site, so treat it like a password.
+
+Giving someone a role creates their WordPress account if they don't have one,
+so they can be set up before they first sign in. It also adds them to the main
+site as a Subscriber. Network admins can do everything on every site whatever
+their roles say, and can only be changed in WordPress.
+
 Alchemistic's own Ludoistic links go to `wp-login.php?force_redirect=1`, which
 starts the sign-in straight away whatever `OIDC_LOGIN_TYPE` is, so people who are
 logged in to Alchemistic arrive at My Sites on the main site. The address is
 `services.ludoistic.login_url` in `config/services.php`. Someone new is added to
 the main site by signing in this way. Someone who first signed in on another site
-isn't, and sees an error with their sites listed under it until they're added to
-the main site in WordPress.
+isn't, and sees an error with their sites listed under it until they're given a
+role on the main site.
 
 An existing WordPress account is linked the first time its owner signs in, if
 it has the same email address and Alchemistic has verified that address. After
 that people are recognised by `sub`, so changing the address in Alchemistic
 doesn't affect sign-in, but WordPress keeps the old address. Someone new
-becomes a Subscriber on the first site they sign in to, and has to be added to
-any others in WordPress. Until then, those sites sign them in but show an error
+becomes a Subscriber on the first site they sign in to, and has to be given a
+role on any others. Until then, those sites sign them in but show an error
 in place of the dashboard.
