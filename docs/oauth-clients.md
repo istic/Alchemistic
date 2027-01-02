@@ -208,6 +208,11 @@ permission. What they can do on each site is set in WordPress.
    wp plugin install daggerhart-openid-connect-generic --activate-network
    ```
 
+Alchemistic's own Ludoistic links go to `wp-login.php?force_redirect=1`, which
+starts the sign-in straight away whatever `OIDC_LOGIN_TYPE` is, so people who are
+logged in to Alchemistic arrive signed in. The address is `services.ludoistic.login_url`
+in `config/services.php`.
+
 An existing WordPress account is linked the first time its owner signs in, if
 it has the same email address and Alchemistic has verified that address. After
 that people are recognised by `sub`, so changing the address in Alchemistic
