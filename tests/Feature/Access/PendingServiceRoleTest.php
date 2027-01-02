@@ -117,3 +117,25 @@ test('rescinding an invitation removes its waiting roles', function () {
 
     $this->assertDatabaseCount('pending_service_roles', 0);
 });
+
+test('roles are only given for services the person can use', function () {
+    $user = User::factory()->create();
+    $waiting = PendingServiceRole::factory()->for($user)->create();
+
+    app(ApplyPendingServiceRoles::class)->apply($user);
+
+    expect($this->service->held)->toBe([]);
+    $this->assertModelExists($waiting);
+});
+
+test('trying again in one service leaves the others alone', function () {
+    $user = User::factory()->create();
+    $user->permissions()->attach(Permission::query()->where('name', 'fake')->sole());
+    $waiting = PendingServiceRole::factory()->for($user)->create();
+
+    app(ApplyPendingServiceRoles::class)->apply($user, 'other');
+    $this->assertModelExists($waiting);
+
+    app(ApplyPendingServiceRoles::class)->apply($user, 'fake');
+    $this->assertModelMissing($waiting);
+});

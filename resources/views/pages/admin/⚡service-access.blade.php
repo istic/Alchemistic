@@ -114,7 +114,7 @@ new class extends Component
 
     public function retryPending(ApplyPendingServiceRoles $applyPendingServiceRoles): void
     {
-        $failure = $applyPendingServiceRoles->apply($this->user);
+        $failure = $applyPendingServiceRoles->apply($this->user, $this->serviceKey);
 
         unset($this->pending);
         $this->load();
