@@ -205,9 +205,18 @@ new #[Title('User Management')] class extends Component
             return $token;
         });
 
-        $this->reset('inviteEmail', 'invitePermissions', 'inviteRoles', 'showInviteForm');
-        unset($this->inviteServices);
+        $this->cancelInvite();
         $this->sendInvitation($invitation, $token);
+    }
+
+    /**
+     * Close the invite form and forget what was filled in.
+     */
+    public function cancelInvite(): void
+    {
+        $this->reset('inviteEmail', 'invitePermissions', 'inviteRoles', 'showInviteForm');
+        $this->resetErrorBag();
+        unset($this->inviteServices);
     }
 
     /**
@@ -218,6 +227,7 @@ new #[Title('User Management')] class extends Component
     private function chosenServiceRoles(): array
     {
         $chosen = [];
+        $cleared = false;
 
         foreach ($this->inviteServices as $serviceKey => ['service' => $service, 'resources' => $resources]) {
             foreach ((array) ($this->inviteRoles[$serviceKey] ?? []) as $resourceId => $role) {
@@ -226,7 +236,10 @@ new #[Title('User Management')] class extends Component
                 }
 
                 if (! is_string($role) || ! isset($resources[$resourceId], $service->roles()[$role])) {
-                    throw ValidationException::withMessages(['inviteRoles' => __('That choice is not available.')]);
+                    unset($this->inviteRoles[$serviceKey][$resourceId]);
+                    $cleared = true;
+
+                    continue;
                 }
 
                 $chosen[] = [
@@ -236,6 +249,12 @@ new #[Title('User Management')] class extends Component
                     'role' => $role,
                 ];
             }
+        }
+
+        if ($cleared) {
+            throw ValidationException::withMessages([
+                'inviteRoles' => __('Some roles are not available any more and have been cleared. Check the roles, then send the invitation again.'),
+            ]);
         }
 
         return $chosen;
@@ -331,7 +350,7 @@ new #[Title('User Management')] class extends Component
 
                 <div class="flex items-center gap-3">
                     <flux:button type="submit" variant="primary">{{ __('Send invitation') }}</flux:button>
-                    <flux:button wire:click="$set('showInviteForm', false)" variant="ghost">{{ __('Cancel') }}</flux:button>
+                    <flux:button wire:click="cancelInvite" variant="ghost">{{ __('Cancel') }}</flux:button>
                 </div>
             </form>
         </flux:card>
@@ -531,7 +550,7 @@ new #[Title('User Management')] class extends Component
                                 @foreach ($this->servicesFor($user) as $serviceKey => $service)
                                     <livewire:pages::admin.service-access
                                         lazy
-                                        wire:key="service-{{ $serviceKey }}-{{ $user->id }}"
+                                        wire:key="service-{{ $serviceKey }}-{{ $user->id }}-{{ $user->hasVerifiedEmail() ? 'verified' : 'unverified' }}"
                                         :user="$user"
                                         :service-key="$serviceKey"
                                     />

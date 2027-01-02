@@ -76,6 +76,30 @@ test('only roles and resources the service has can be chosen', function (array $
     'not a role at all' => [['1' => ['editor']]],
 ]);
 
+test('a role that stops being available is cleared, so the invitation can be sent without it', function () {
+    $page = ($this->openForm)($this->permission)->set('inviteRoles', ['fake' => ['1' => 'editor']]);
+    $this->service->failure = new ServiceRequestFailed('Could not reach Fake.');
+
+    $page->call('inviteUser')
+        ->assertHasErrors('inviteRoles')
+        ->assertSee('have been cleared')
+        ->call('inviteUser')
+        ->assertHasNoErrors();
+
+    $this->assertDatabaseCount('invitations', 1);
+    $this->assertDatabaseCount('pending_service_roles', 0);
+});
+
+test('cancelling forgets what was chosen', function () {
+    ($this->openForm)($this->permission)
+        ->set('inviteRoles', ['fake' => ['1' => 'editor']])
+        ->call('cancelInvite')
+        ->assertSet('showInviteForm', false)
+        ->assertSet('inviteRoles', [])
+        ->assertSet('invitePermissions', [])
+        ->assertSet('inviteEmail', '');
+});
+
 test('people can still be invited when the service cannot be reached', function () {
     $this->service->failure = new ServiceRequestFailed('Could not reach Fake.');
 

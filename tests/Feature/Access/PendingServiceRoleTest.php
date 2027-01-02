@@ -106,7 +106,7 @@ test('setting a role by hand replaces the waiting one', function () {
     $user = User::factory()->create();
     PendingServiceRole::factory()->for($user)->create();
 
-    ($this->openPanel)($user)->set('roles.1', 'viewer')->assertDontSee('Waiting');
+    ($this->openPanel)($user)->call('setRole', '1', 'viewer')->assertDontSee('Waiting');
     app(ApplyPendingServiceRoles::class)->apply($user);
 
     expect($this->service->held[$user->id])->toBe([1 => 'viewer']);

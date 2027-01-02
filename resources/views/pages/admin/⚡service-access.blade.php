@@ -55,6 +55,7 @@ new class extends Component
         } catch (ServiceRequestFailed $exception) {
             report($exception);
             $this->error = $exception->getMessage();
+            $this->reset('resources', 'roles', 'savedRoles');
 
             return;
         }
@@ -64,11 +65,17 @@ new class extends Component
         $this->roles = $this->savedRoles;
     }
 
-    public function updatedRoles(string $role, string $resourceId): void
+    /**
+     * The role is passed in, not read from $roles, because Livewire leaves out
+     * a change that it thinks puts things back as they were.
+     */
+    public function setRole(string $resourceId, string $role): void
     {
         $this->error = '';
 
         if ($role === ($this->savedRoles[$resourceId] ?? null)) {
+            $this->roles = $this->savedRoles;
+
             return;
         }
 
@@ -80,8 +87,10 @@ new class extends Component
             $this->service()->setRole($this->user, $resourceId, $role === '' ? null : $role);
         } catch (ServiceRequestFailed $exception) {
             report($exception);
+
+            // The change may have been made even so, if only the reply was lost.
+            $this->load();
             $this->error = $exception->getMessage();
-            $this->roles = $this->savedRoles;
 
             return;
         }
@@ -90,6 +99,7 @@ new class extends Component
         unset($this->pending);
 
         $this->savedRoles[$resourceId] = $role;
+        $this->roles = $this->savedRoles;
         $this->dispatch('role-saved');
     }
 
@@ -159,7 +169,10 @@ new class extends Component
             <div wire:key="role-{{ $resourceId }}" class="grid grid-cols-2 items-center gap-3">
                 <flux:text>{{ $label }}</flux:text>
                 <x-role-select
-                    wire:model.live="roles.{{ $resourceId }}"
+                    wire:model="roles.{{ $resourceId }}"
+                    wire:change="setRole({{ Js::from((string) $resourceId) }}, $event.target.value)"
+                    wire:loading.attr="disabled"
+                    wire:target="setRole, retryPending"
                     :roles="$this->service()->roles()"
                     :current="$savedRoles[$resourceId]"
                     :aria-label="__('Role on :name', ['name' => $label])"

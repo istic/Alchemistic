@@ -114,6 +114,21 @@ test('an answer that is not ours counts as a failure', function (Closure $respon
     'no connection' => [fn () => throw new ConnectionException('timed out')],
 ]);
 
+test('a role counts as set only if WordPress says it now has it', function () {
+    Http::fake(['*' => Http::response(['roles' => ['3' => 'author']])]);
+
+    expect(fn () => app(Ludoistic::class)->setRole(User::factory()->create(), '3', 'editor'))->toThrow(ServiceRequestFailed::class)
+        ->and(fn () => app(Ludoistic::class)->setRole(User::factory()->create(), '3', null))->toThrow(ServiceRequestFailed::class);
+});
+
+test('it does not follow redirects, which would turn a change into a read', function () {
+    Http::fakeSequence()
+        ->push('', 301, ['Location' => 'https://www.ludoistic.com/wp-json/alchemistic/v1/users/1/roles'])
+        ->push(['roles' => ['3' => 'editor']]);
+
+    expect(fn () => app(Ludoistic::class)->setRole(User::factory()->create(), '3', 'editor'))->toThrow(ServiceRequestFailed::class);
+});
+
 test('it passes on why WordPress refused', function () {
     Http::fake(['*' => Http::response(['code' => 'alchemistic_conflict', 'message' => 'That account belongs to someone else.'], 409)]);
 

@@ -86,7 +86,7 @@ class Ludoistic implements ManagedService
                     'name' => $user->name,
                 ] : [],
             ]),
-            $this->hasRoles(...),
+            fn (mixed $answer): bool => $this->hasRoles($answer) && ($answer['roles'][$resourceId] ?? null) === $role,
         );
     }
 
@@ -116,6 +116,7 @@ class Ludoistic implements ManagedService
             $response = $request(Http::baseUrl(config('services.ludoistic.api_url'))
                 ->withHeader('X-Alchemistic-Secret', config('services.ludoistic.api_secret'))
                 ->acceptJson()
+                ->withoutRedirecting()
                 ->connectTimeout(3)
                 ->timeout(5));
         } catch (ConnectionException $exception) {

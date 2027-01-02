@@ -14,7 +14,11 @@ class FakeService implements ManagedService
     /** @var list<int> Ids of the users whose sessions were ended */
     public array $ended = [];
 
+    /** Thrown by everything that would contact the service */
     public ?ServiceRequestFailed $failure = null;
+
+    /** Thrown once, after a role has been set */
+    public ?ServiceRequestFailed $lostReply = null;
 
     /**
      * Make this the only service, as if it were the one in config/access.php.
@@ -80,6 +84,12 @@ class FakeService implements ManagedService
             unset($this->held[$user->id][$resourceId]);
         } else {
             $this->held[$user->id][$resourceId] = $role;
+        }
+
+        if ($lostReply = $this->lostReply) {
+            $this->lostReply = null;
+
+            throw $lostReply;
         }
     }
 
