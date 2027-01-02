@@ -127,3 +127,20 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('someone can change their username, and blank goes back to their name', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace', 'username' => 'Ada Lovelace']);
+    User::factory()->create(['username' => 'taken']);
+    $this->actingAs($user);
+
+    $page = Livewire::test('pages::settings.profile')
+        ->assertSet('username', 'Ada Lovelace')
+        ->call('updateProfileInformation')->assertHasNoErrors();
+
+    $page->set('username', 'Taken')->call('updateProfileInformation')->assertHasErrors('username');
+    $page->set('username', 'Ada')->call('updateProfileInformation')->assertHasNoErrors();
+    expect($user->refresh()->username)->toBe('Ada');
+
+    $page->set('username', '')->call('updateProfileInformation')->assertHasNoErrors();
+    expect($user->refresh()->username)->toBe('Ada Lovelace');
+});

@@ -1,23 +1,30 @@
 <?php
 
-use App\Mail\NewUserWelcome;
+use App\Mail\UserInvitation;
+use App\Models\Invitation;
 use App\Models\Permission;
 use App\Models\User;
 use App\Rules\SshPublicKey;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 new #[Title('User Management')] class extends Component
 {
-    public string $name = '';
+    public string $inviteEmail = '';
 
-    public string $email = '';
+    /** @var array<int, int|string> */
+    public array $invitePermissions = [];
 
-    public bool $showCreateForm = false;
+    public bool $showInviteForm = false;
+
+    public string $invitationError = '';
 
     public ?int $selectedUserId = null;
 
@@ -34,6 +41,12 @@ new #[Title('User Management')] class extends Component
     public function users()
     {
         return User::with('permissions', 'sftpUsers')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function invitations()
+    {
+        return Invitation::with('permissions', 'inviter')->orderBy('email')->get();
     }
 
     #[Computed]
@@ -92,28 +105,79 @@ new #[Title('User Management')] class extends Component
         $this->dispatch("sftp-created-{$userId}");
     }
 
-    public function createUser(): void
+    public function inviteUser(): void
     {
+        $this->inviteEmail = Str::lower(trim($this->inviteEmail));
+        $alreadyInvited = __('This person already has an account or a pending invitation.');
+
         $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'inviteEmail' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique(Invitation::class, 'email'),
+                function (string $attribute, mixed $value, Closure $fail) use ($alreadyInvited): void {
+                    if (User::emailIsTaken($value)) {
+                        $fail($alreadyInvited);
+                    }
+                },
+            ],
+            'invitePermissions' => ['array'],
+            'invitePermissions.*' => ['integer', 'exists:permissions,id'],
+        ], [
+            'inviteEmail.unique' => $alreadyInvited,
+        ], [
+            'inviteEmail' => 'email',
         ]);
 
-        $plainPassword = Str::password(16);
-
-        $user = User::create([
-            'name' => $this->name,
-            'email' => $this->email,
-            'password' => $plainPassword,
+        $invitation = new Invitation([
+            'email' => $this->inviteEmail,
+            'invited_by' => Auth::id(),
         ]);
 
-        $user->markEmailAsVerified();
+        $token = DB::transaction(function () use ($invitation): string {
+            $token = $invitation->issueToken();
+            $invitation->permissions()->attach($this->invitePermissions);
 
-        Mail::to($user)->send(new NewUserWelcome($user, $plainPassword));
+            return $token;
+        });
 
-        $this->reset('name', 'email', 'showCreateForm');
-        unset($this->users);
-        $this->dispatch('user-created');
+        $this->reset('inviteEmail', 'invitePermissions', 'showInviteForm');
+        $this->sendInvitation($invitation, $token);
+    }
+
+    public function resendInvitation(int $invitationId): void
+    {
+        $invitation = Invitation::findOrFail($invitationId);
+
+        $this->sendInvitation($invitation, $invitation->issueToken());
+    }
+
+    public function rescindInvitation(int $invitationId): void
+    {
+        Invitation::query()->whereKey($invitationId)->delete();
+
+        unset($this->invitations);
+        $this->reset('invitationError');
+    }
+
+    /**
+     * Email the invitation, telling the admin if it can't be sent.
+     */
+    private function sendInvitation(Invitation $invitation, string $token): void
+    {
+        unset($this->invitations);
+        $this->reset('invitationError');
+
+        try {
+            Mail::to($invitation->email)->send(new UserInvitation($invitation, $token));
+
+            $this->dispatch('invitation-sent');
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            $this->invitationError = __('We could not email :email. Use Resend to try again.', ['email' => $invitation->email]);
+        }
     }
 }; ?>
 
@@ -121,30 +185,98 @@ new #[Title('User Management')] class extends Component
 
     <div class="flex items-center justify-between">
         <flux:heading size="xl">{{ __('Users') }}</flux:heading>
-        <flux:button wire:click="$set('showCreateForm', true)" variant="primary" icon="plus">
-            {{ __('New User') }}
+        <flux:button wire:click="$set('showInviteForm', true)" variant="primary" icon="plus">
+            {{ __('Invite someone') }}
         </flux:button>
     </div>
 
-    @if ($showCreateForm)
+    @if ($showInviteForm)
         <flux:card class="max-w-lg">
-            <flux:heading size="lg" class="mb-4">{{ __('Create User') }}</flux:heading>
+            <flux:heading size="lg" class="mb-4">{{ __('Invite someone') }}</flux:heading>
 
-            <form wire:submit="createUser" class="space-y-4">
-                <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus />
-                <flux:input wire:model="email" :label="__('Email')" type="email" required />
+            <form wire:submit="inviteUser" class="space-y-4">
+                <flux:input wire:model="inviteEmail" :label="__('Email')" type="email" required autofocus />
+
+                <flux:checkbox.group wire:model="invitePermissions" :label="__('Permissions')">
+                    @foreach ($this->permissions as $permission)
+                        <flux:checkbox
+                            wire:key="invite-permission-{{ $permission->id }}"
+                            :value="$permission->id"
+                            :label="$permission->label"
+                        />
+                    @endforeach
+                </flux:checkbox.group>
+
+                <flux:text>{{ __('They choose their own name, username and password.') }}</flux:text>
 
                 <div class="flex items-center gap-3">
-                    <flux:button type="submit" variant="primary">{{ __('Create & Send Password') }}</flux:button>
-                    <flux:button wire:click="$set('showCreateForm', false)" variant="ghost">{{ __('Cancel') }}</flux:button>
+                    <flux:button type="submit" variant="primary">{{ __('Send invitation') }}</flux:button>
+                    <flux:button wire:click="$set('showInviteForm', false)" variant="ghost">{{ __('Cancel') }}</flux:button>
                 </div>
             </form>
         </flux:card>
     @endif
 
-    <x-action-message on="user-created">
-        {{ __('User created and welcome email sent.') }}
+    <x-action-message on="invitation-sent">
+        {{ __('Invitation sent.') }}
     </x-action-message>
+
+    @if ($invitationError)
+        <flux:callout variant="danger" icon="exclamation-triangle" :heading="$invitationError" />
+    @endif
+
+    @if ($this->invitations->isNotEmpty())
+        <section class="flex flex-col gap-2">
+            <flux:heading size="lg">{{ __('Pending invitations') }}</flux:heading>
+
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>{{ __('Email') }}</flux:table.column>
+                    <flux:table.column>{{ __('Permissions') }}</flux:table.column>
+                    <flux:table.column>{{ __('Invited by') }}</flux:table.column>
+                    <flux:table.column>{{ __('Expires') }}</flux:table.column>
+                    <flux:table.column></flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @foreach ($this->invitations as $invitation)
+                        <flux:table.row wire:key="invitation-{{ $invitation->id }}">
+                            <flux:table.cell>{{ $invitation->email }}</flux:table.cell>
+                            <flux:table.cell>
+                                <div class="flex flex-wrap gap-1">
+                                    @foreach ($invitation->permissions as $permission)
+                                        <flux:badge color="{{ $permission->name === 'admin' ? 'amber' : 'zinc' }}" size="sm">
+                                            {{ $permission->label }}
+                                        </flux:badge>
+                                    @endforeach
+                                </div>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $invitation->inviter?->name }}</flux:table.cell>
+                            <flux:table.cell>
+                                @if ($invitation->hasExpired())
+                                    <flux:badge color="red" size="sm">{{ __('Expired') }}</flux:badge>
+                                @else
+                                    {{ $invitation->expires_at->toDateString() }}
+                                @endif
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                <div class="flex gap-2">
+                                    <flux:button size="sm" wire:click="resendInvitation({{ $invitation->id }})">
+                                        {{ __('Resend') }}
+                                    </flux:button>
+                                    <flux:button
+                                        size="sm"
+                                        variant="danger"
+                                        wire:click="rescindInvitation({{ $invitation->id }})"
+                                        wire:confirm="{{ __('Rescind the invitation to :email?', ['email' => $invitation->email]) }}"
+                                    >{{ __('Rescind') }}</flux:button>
+                                </div>
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </section>
+    @endif
 
     <flux:table>
         <flux:table.columns>
@@ -157,7 +289,12 @@ new #[Title('User Management')] class extends Component
         <flux:table.rows>
             @foreach ($this->users as $user)
                 <flux:table.row>
-                    <flux:table.cell>{{ $user->name }}</flux:table.cell>
+                    <flux:table.cell>
+                        {{ $user->name }}
+                        @if ($user->username)
+                            <flux:text size="sm">{{ $user->username }}</flux:text>
+                        @endif
+                    </flux:table.cell>
                     <flux:table.cell>
                         <div class="flex flex-wrap items-center gap-2">
                             {{ $user->email }}
