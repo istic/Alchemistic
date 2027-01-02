@@ -210,8 +210,11 @@ permission. What they can do on each site is set in WordPress.
 
 Alchemistic's own Ludoistic links go to `wp-login.php?force_redirect=1`, which
 starts the sign-in straight away whatever `OIDC_LOGIN_TYPE` is, so people who are
-logged in to Alchemistic arrive at the WordPress dashboard. The address is `services.ludoistic.login_url`
-in `config/services.php`.
+logged in to Alchemistic arrive at My Sites on the main site. The address is
+`services.ludoistic.login_url` in `config/services.php`. Someone new is added to
+the main site by signing in this way. Someone who first signed in on another site
+isn't, and sees an error with their sites listed under it until they're added to
+the main site in WordPress.
 
 An existing WordPress account is linked the first time its owner signs in, if
 it has the same email address and Alchemistic has verified that address. After

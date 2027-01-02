@@ -39,6 +39,6 @@ test('the Ludoistic link signs people in, and is only offered to people with acc
 
     $user->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'ludoistic'], ['label' => 'Ludoistic']));
     $this->actingAs($user->fresh())->get(route($page))->assertOk()
-        ->assertSee('href="https://ludoistic.com/wp-login.php?force_redirect=1&amp;redirect_to=https%3A%2F%2Fludoistic.com%2Fwp-admin%2F"', false)
+        ->assertSee('href="https://ludoistic.com/wp-login.php?force_redirect=1&amp;redirect_to=https%3A%2F%2Fludoistic.com%2Fwp-admin%2Fmy-sites.php"', false)
         ->assertDontSee('href="https://ludoistic.com"', false);
 })->with(['dashboard', 'profile.edit']);
